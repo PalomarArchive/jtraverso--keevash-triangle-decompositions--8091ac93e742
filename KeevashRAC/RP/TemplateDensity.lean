@@ -266,7 +266,7 @@ theorem density_mean_core {c ε d n m Dn L U Esum : ℝ} (hc0 : 0 ≤ c) (hc : c
 /-- **Expected density.** `E[2|G*|] = (1 ± (2c + c/10)) γ d(G)³ n (n - 1)`. -/
 theorem permMean_twice_edges_near {c : ℝ} (hm1 : 2 * n ≤ m + 1) (hm2 : m + 1 ≤ 4 * n)
     (hn : 300 ≤ n) (hc0 : 0 ≤ c) (hc : c ≤ 1 / 100000) (hd0 : 0 < density G)
-    (hcd : 10 ^ 15 ≤ c * density G ^ 48 * n) (htyp : IsCHTypical G c 16) :
+    (hcd : 10 ^ 15 ≤ c * density G ^ 48 * n) (htyp : IsCHTypical G c 2) :
     |Pseudorandom.Keevash.permMean (twiceEdges G e ι) -
         (n / (m + 1) : ℝ) * density G ^ 3 * (n * (n - 1))| ≤
       (2 * c + c / 10) * ((n / (m + 1) : ℝ) * density G ^ 3 * (n * (n - 1))) := by

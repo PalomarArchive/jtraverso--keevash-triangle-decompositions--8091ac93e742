@@ -255,7 +255,7 @@ lemma card_choices_bounds {c δ : ℝ} (htyp : IsCHTypical G c 16) (hδ : 0 ≤ 
   set t := (A.filter (fun u => H.Adj u a)).card
   have hT : T.card = t :=
     card_image_of_injOn (hinj.mono fun x hx => (mem_filter.1 (mem_coe.1 hx)).1)
-  have hb := Keevash.commonNbhd_bounds G htyp (S := T) (by rw [hT]; exact ht)
+  have hb := Keevash.commonNbhd_bounds G (S := T) (htyp T (by rw [hT]; exact ht))
   rw [hT] at hb
   have hd1 : density G ≤ 1 := Keevash.density_le_one G
   have hdt : density G ^ 16 ≤ density G ^ t := pow_le_pow_of_le_one hd0.le hd1 ht

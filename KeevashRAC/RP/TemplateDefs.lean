@@ -112,6 +112,30 @@ def IsPairTypical (G Gs : SimpleGraph (Fin n)) [DecidableRel G.Adj] [DecidableRe
         density Gs ^ Ss.card * density G ^ (S.card - Ss.card) * n| ≤
       S.card * c * (density Gs ^ Ss.card * density G ^ (S.card - Ss.card) * n)
 
+/-- `S` is `c`-good: `|⋂_{x ∈ S} G(x)| = (1 ± |S| c) d(G)^{|S|} n` (the paper's good sets, end of
+§4); `IsCHTypical G c h` says that every set of size at most `h` is `c`-good. -/
+def GoodSet (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ) (S : Finset (Fin n)) : Prop :=
+  |((commonNbhd G S).card : ℝ) - density G ^ S.card * n| ≤ S.card * c * (density G ^ S.card * n)
+
+/-- `(c, h)`-typicality of `(G, G*)` restricted to the sets `S` satisfying `P`. -/
+def IsPairTypicalOn (G Gs : SimpleGraph (Fin n)) [DecidableRel G.Adj] [DecidableRel Gs.Adj]
+    (c : ℝ) (h : ℕ) (P : Finset (Fin n) → Prop) : Prop :=
+  ∀ S Ss : Finset (Fin n), Ss ⊆ S → S.card ≤ h → P S →
+    |((pairNbhd G Gs S Ss).card : ℝ) -
+        density Gs ^ Ss.card * density G ^ (S.card - Ss.card) * n| ≤
+      S.card * c * (density Gs ^ Ss.card * density G ^ (S.card - Ss.card) * n)
+
+theorem isPairTypical_iff_on (G Gs : SimpleGraph (Fin n)) [DecidableRel G.Adj]
+    [DecidableRel Gs.Adj] (c : ℝ) (h : ℕ) :
+    IsPairTypical G Gs c h ↔ IsPairTypicalOn G Gs c h (fun _ => True) :=
+  ⟨fun H S Ss h1 h2 _ => H S Ss h1 h2, fun H S Ss h1 h2 => H S Ss h1 h2 trivial⟩
+
+theorem IsCHTypical.goodSet {G : SimpleGraph (Fin n)} [DecidableRel G.Adj] {c : ℝ} {h : ℕ}
+    (H : IsCHTypical G c h) {S : Finset (Fin n)} (hS : S.card ≤ h) : GoodSet G c S := H S hS
+
+theorem IsCHTypical.mono_h {G : SimpleGraph (Fin n)} [DecidableRel G.Adj] {c : ℝ} {h h' : ℕ}
+    (H : IsCHTypical G c h) (hh : h' ≤ h) : IsCHTypical G c h' := fun S hS => H S (hS.trans hh)
+
 end Keevash
 
 end Pseudorandom

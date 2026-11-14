@@ -80,7 +80,7 @@ variable (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
 /-- **The density of `G*` is concentrated.** -/
 theorem permProb_density_bad_le {c : ℝ} (hm1 : 2 * n ≤ m + 1) (hm2 : m + 1 ≤ 4 * n)
     (hn : 300 ≤ n) (hc0 : 0 ≤ c) (hc : c ≤ 1 / 100000) (hd0 : 0 < density G)
-    (hcd : 10 ^ 15 ≤ c * density G ^ 48 * n) (htyp : IsCHTypical G c 16) :
+    (hcd : 10 ^ 15 ≤ c * density G ^ 48 * n) (htyp : IsCHTypical G c 2) :
     permProb (fun σ => 5 / 2 * c * ((n / (m + 1) : ℝ) * density G ^ 3) <
         |density (templateGraph G (piOf e ι σ)) - (n / (m + 1) : ℝ) * density G ^ 3|) ≤
       2 * Real.exp (-((2 / 5 * c * ((n / (m + 1) : ℝ) * density G ^ 3) * (n * (n - 1))) ^ 2 /
@@ -128,7 +128,7 @@ theorem permProb_density_bad_le {c : ℝ} (hm1 : 2 * n ≤ m + 1) (hm2 : m + 1 �
 theorem permProb_pair_bad_le {c : ℝ} (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S) (hs : S.card ≤ 16)
     (hm1 : 2 * n ≤ m + 1) (hm2 : m + 1 ≤ 4 * n) (hn : 300 ≤ n) (hc0 : 0 ≤ c)
     (hc : c ≤ 1 / 100000) (hd0 : 0 < density G) (hcd : 10 ^ 15 ≤ c * density G ^ 48 * n)
-    (htyp : IsCHTypical G c 16) :
+    (htyp : IsCHTypical G c 2) (hgood : GoodSet G c S) :
     permProb (fun σ => ((S.card + 2 * Ss.card) * c + c / 5) *
         (density G ^ S.card * ((n / (m + 1) : ℝ) * density G ^ 2) ^ Ss.card * n) <
         |((pairNbhd G (templateGraph G (piOf e ι σ)) S Ss).card : ℝ) -
@@ -150,7 +150,7 @@ theorem permProb_pair_bad_le {c : ℝ} (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S) 
       |f (σ * swap i j) - f σ| ≤ 2 + 2 * Ss.card :=
     fun σ i j hi hj => card_pairNbhd_lipschitz G e ι hSs σ hi hj
   have hmean : ∀ σ, |classMean (S.map ι) f σ - X| ≤ ((S.card + 2 * Ss.card) * c + c / 10) * X :=
-    fun σ => classMean_pair_near G e ι S Ss hSs hs hm1 hm2 hn hc0 hc hd0 hcd htyp σ
+    fun σ => classMean_pair_near G e ι S Ss hSs hs hm1 hm2 hn hc0 hc hd0 hcd htyp hgood σ
   have ht : 0 < c * X / 10 := by positivity
   have h := card_tail_le_of_classMean (S.map ι) f (b := 2 + 2 * Ss.card) (by positivity) hf
     hmean ht
@@ -168,20 +168,21 @@ theorem permProb_pair_bad_le {c : ℝ} (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S) 
 /-- **Final deterministic step.** If `d(G*) = (1 ± 5c/2) γ d³` and every `|Y|` with `1 ≤ |S| ≤ 16`
 is `(1 ± ((s + 2r) c + c/5)) X`, then `d(G*) = (1 ± 3c) γ d³` and `(G, G*)` is
 `(6c, 16)`-typical. -/
-theorem pairTypical_of_good (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {c γ : ℝ}
+theorem pairTypicalOn_of_good (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {c γ : ℝ}
+    (P : Finset (Fin n) → Prop)
     (hc0 : 0 ≤ c) (hc : c ≤ 1 / 100000) (hγ : 0 < γ) (hd0 : 0 < density G)
     (h1 : |density Gs - γ * density G ^ 3| ≤ 5 / 2 * c * (γ * density G ^ 3))
-    (h2 : ∀ S Ss : Finset (Fin n), Ss ⊆ S → 1 ≤ S.card → S.card ≤ 16 →
+    (h2 : ∀ S Ss : Finset (Fin n), Ss ⊆ S → 1 ≤ S.card → S.card ≤ 16 → P S →
       |((pairNbhd G Gs S Ss).card : ℝ) - density G ^ S.card * (γ * density G ^ 2) ^ Ss.card * n|
         ≤ ((S.card + 2 * Ss.card) * c + c / 5) *
           (density G ^ S.card * (γ * density G ^ 2) ^ Ss.card * n)) :
     |density Gs - γ * density G ^ 3| ≤ 3 * c * (γ * density G ^ 3) ∧
-      IsPairTypical G Gs (6 * c) 16 := by
+      IsPairTypicalOn G Gs (6 * c) 16 P := by
   set d := density G with hd
   set D := γ * d ^ 3 with hD
   have hD0 : 0 < D := by positivity
   refine ⟨h1.trans (by nlinarith), ?_⟩
-  intro S Ss hSs hS
+  intro S Ss hSs hS hPS
   rcases Nat.eq_zero_or_pos S.card with h0 | hpos
   · have hS0 : S = ∅ := card_eq_zero.1 h0
     have hSs0 : Ss = ∅ := subset_empty.1 (hS0 ▸ hSs)
@@ -202,7 +203,7 @@ theorem pairTypical_of_good (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {c 
           · exact h
         exact_mod_cast this
       positivity
-    have key := pair_bound_of_bounds hpos hS hrs hc0 hc hX0 hρ1 (h2 S Ss hSs hpos hS)
+    have key := pair_bound_of_bounds hpos hS hrs hc0 hc hX0 hρ1 (h2 S Ss hSs hpos hS hPS)
     have heq : ρ ^ Ss.card * (d ^ S.card * (γ * d ^ 2) ^ Ss.card * n) =
         density Gs ^ Ss.card * d ^ (S.card - Ss.card) * n := by
       rw [hρ, hD, div_pow, mul_pow, mul_pow, ← pow_mul,
@@ -215,5 +216,18 @@ theorem pairTypical_of_good (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {c 
     rw [heq] at key
     have : (S.card : ℝ) * (6 * c) = S.card * (6 * c) := rfl
     exact key
+
+theorem pairTypical_of_good (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {c γ : ℝ}
+    (hc0 : 0 ≤ c) (hc : c ≤ 1 / 100000) (hγ : 0 < γ) (hd0 : 0 < density G)
+    (h1 : |density Gs - γ * density G ^ 3| ≤ 5 / 2 * c * (γ * density G ^ 3))
+    (h2 : ∀ S Ss : Finset (Fin n), Ss ⊆ S → 1 ≤ S.card → S.card ≤ 16 →
+      |((pairNbhd G Gs S Ss).card : ℝ) - density G ^ S.card * (γ * density G ^ 2) ^ Ss.card * n|
+        ≤ ((S.card + 2 * Ss.card) * c + c / 5) *
+          (density G ^ S.card * (γ * density G ^ 2) ^ Ss.card * n)) :
+    |density Gs - γ * density G ^ 3| ≤ 3 * c * (γ * density G ^ 3) ∧
+      IsPairTypical G Gs (6 * c) 16 := by
+  obtain ⟨h, h'⟩ := pairTypicalOn_of_good G Gs (fun _ => True) hc0 hc hγ hd0 h1
+    (fun S Ss a b c' _ => h2 S Ss a b c')
+  exact ⟨h, (isPairTypical_iff_on G Gs _ _).2 h'⟩
 
 end Keevash

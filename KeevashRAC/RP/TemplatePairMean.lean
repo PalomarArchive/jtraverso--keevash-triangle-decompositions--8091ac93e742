@@ -34,19 +34,18 @@ variable (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
 
 omit [Module (ZMod 2) F] [DecidableEq F] in
 /-- From `(c, 16)`-typicality: `|⋂_{x ∈ S} G(x)| = (1 ± s c) d^s n`. -/
-lemma commonNbhd_bounds {c : ℝ} (htyp : IsCHTypical G c 16) {S : Finset (Fin n)}
-    (hS : S.card ≤ 16) :
+lemma commonNbhd_bounds {c : ℝ} {S : Finset (Fin n)} (htyp : GoodSet G c S) :
     (1 - S.card * c) * (density G ^ S.card * n) ≤ (commonNbhd G S).card ∧
       ((commonNbhd G S).card : ℝ) ≤ (1 + S.card * c) * (density G ^ S.card * n) := by
-  have h := abs_le.1 (htyp S hS)
+  have h := abs_le.1 htyp
   constructor <;> nlinarith [h.1, h.2]
 
 omit [Module (ZMod 2) F] [DecidableEq F] in
 /-- From `(c, 16)`-typicality: `|G(x) ∩ G(y)| = (1 ± 2c) d² n` for `x ≠ y`. -/
-lemma codeg_bounds {c : ℝ} (htyp : IsCHTypical G c 16) {x y : Fin n} (hxy : x ≠ y) :
+lemma codeg_bounds {c : ℝ} (htyp : IsCHTypical G c 2) {x y : Fin n} (hxy : x ≠ y) :
     (1 - 2 * c) * (density G ^ 2 * n) ≤ (commonNbhd G {x, y}).card ∧
       ((commonNbhd G {x, y}).card : ℝ) ≤ (1 + 2 * c) * (density G ^ 2 * n) := by
-  have h := commonNbhd_bounds G htyp (S := {x, y}) (by rw [card_pair hxy]; norm_num)
+  have h := commonNbhd_bounds G (S := {x, y}) (htyp {x, y} (by rw [card_pair hxy]))
   rw [card_pair hxy] at h
   push_cast at h
   exact h
@@ -221,8 +220,8 @@ theorem K_bounds {n m s r g : ℕ} {ε : ℝ} (hrs : r ≤ s) (hs : s ≤ 16) (h
 omit [Module (ZMod 2) F] [DecidableEq F] in
 /-- `(1 ± s c)(1 ± 2c)^r d^{s+2r} n^{r+1}` bounds on
 `Q = Σ_{y ∈ ⋂_S G} ∏_{x ∈ S*} |G(x) ∩ G(y)|`. -/
-theorem Q_bounds {c : ℝ} (htyp : IsCHTypical G c 16) (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S)
-    (hs : S.card ≤ 16) (hc0 : 0 ≤ c) (hc : c ≤ 1 / 100000) :
+theorem Q_bounds {c : ℝ} (htyp : IsCHTypical G c 2) (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S)
+    (_hs : S.card ≤ 16) (hgood : GoodSet G c S) (hc0 : 0 ≤ c) (hc : c ≤ 1 / 100000) :
     (1 - S.card * c) * (1 - 2 * c) ^ Ss.card *
         (density G ^ (S.card + 2 * Ss.card) * (n : ℝ) ^ (Ss.card + 1)) ≤
       ∑ y ∈ commonNbhd G S, ∏ x ∈ Ss, ((commonNbhd G {x, y}).card : ℝ) ∧
@@ -230,7 +229,7 @@ theorem Q_bounds {c : ℝ} (htyp : IsCHTypical G c 16) (S Ss : Finset (Fin n)) (
       (1 + S.card * c) * (1 + 2 * c) ^ Ss.card *
         (density G ^ (S.card + 2 * Ss.card) * (n : ℝ) ^ (Ss.card + 1)) := by
   set d := density G
-  obtain ⟨hN1, hN2⟩ := commonNbhd_bounds G htyp hs
+  obtain ⟨hN1, hN2⟩ := commonNbhd_bounds G hgood
   have hd0 : 0 ≤ d := by
     unfold d density; positivity
   have hprod : ∀ y ∈ commonNbhd G S, ((1 - 2 * c) * (d ^ 2 * n)) ^ Ss.card ≤
@@ -274,7 +273,7 @@ theorem Q_bounds {c : ℝ} (htyp : IsCHTypical G c 16) (S Ss : Finset (Fin n)) (
 theorem classMean_pair_near {c : ℝ} (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S) (hs : S.card ≤ 16)
     (hm1 : 2 * n ≤ m + 1) (hm2 : m + 1 ≤ 4 * n) (hn : 300 ≤ n) (hc0 : 0 ≤ c)
     (hc : c ≤ 1 / 100000) (hd0 : 0 < density G) (hcd : 10 ^ 15 ≤ c * density G ^ 48 * n)
-    (htyp : IsCHTypical G c 16) (σ : Perm (Fin m)) :
+    (htyp : IsCHTypical G c 2) (hgood : GoodSet G c S) (σ : Perm (Fin m)) :
     |classMean (S.map ι)
         (fun σ' => ((pairNbhd G (templateGraph G (piOf e ι σ')) S Ss).card : ℝ)) σ -
         density G ^ S.card * ((n / (m + 1) : ℝ) * density G ^ 2) ^ Ss.card * n| ≤
@@ -307,7 +306,7 @@ theorem classMean_pair_near {c : ℝ} (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S) (
   rw [factorial_ratio_eq hmsr] at hlo hhi
   obtain ⟨hg1, hg2⟩ := card_goodVals_bounds e ι S Ss σ
   obtain ⟨hKhi, hKlo⟩ := K_bounds hrs hs hm1 hn hεn' hg1 hg2
-  obtain ⟨hQlo, hQhi⟩ := Q_bounds G htyp S Ss hSs hs hc0 hc
+  obtain ⟨hQlo, hQhi⟩ := Q_bounds G htyp S Ss hSs hs hgood hc0 hc
   set P : ℝ := d ^ (s + 2 * r) * (n : ℝ) ^ (r + 1) with hP
   have hP0 : 0 < P := by positivity
   set N := commonNbhd G S with hN
@@ -339,7 +338,7 @@ theorem classMean_pair_near {c : ℝ} (S Ss : Finset (Fin n)) (hSs : Ss ⊆ S) (
     rw [sum_add_distrib, sum_const, nsmul_eq_mul] at this
     linarith
   have herr : (N.card : ℝ) * (512 * (n : ℝ) ^ r / n) ≤ 1024 * ε * P := by
-    obtain ⟨_, hN2⟩ := commonNbhd_bounds G htyp hs
+    obtain ⟨_, hN2⟩ := commonNbhd_bounds G hgood
     have hsc : (s : ℝ) * c ≤ 1 := by
       have : (s : ℝ) ≤ 16 := by exact_mod_cast hs
       nlinarith

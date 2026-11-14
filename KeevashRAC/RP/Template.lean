@@ -155,17 +155,20 @@ lemma card_small_sets_le (n : ℕ) (hn : 1 ≤ n) :
 
 /-! ### Lemma 2.4 for a uniformly random permutation -/
 
-/-- **Lemma 2.4, permutation form.** Here `π_σ = e ∘ σ ∘ ι` with `σ` a uniformly random
+/-- **Lemma 2.4, permutation form, on a family `P` of good sets.** Here `π_σ = e ∘ σ ∘ ι` with
+`σ` a uniformly random
 permutation of `Fin m`, `2n ≤ m + 1 ≤ 4n`, and `γ = n / (m + 1)`. -/
-theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ, 2 * n ≤ m + 1 → m + 1 ≤ 4 * n →
+theorem lemma_2_4_perm_on : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ, 2 * n ≤ m + 1 → m + 1 ≤ 4 * n →
     ∀ (F : Type*) [AddCommGroup F] [Module (ZMod 2) F] [DecidableEq F]
       (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
-      (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ),
-      c ≤ 1 / 100000 → (n : ℝ) ^ (-(1 / 8 : ℝ)) ≤ c * density G ^ 48 → IsCHTypical G c 16 →
+      (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ) (P : Finset (Fin n) → Prop)
+      [DecidablePred P],
+      c ≤ 1 / 100000 → (n : ℝ) ^ (-(1 / 8 : ℝ)) ≤ c * density G ^ 48 → IsCHTypical G c 2 →
+      (∀ S, P S → S.card ≤ 16 → GoodSet G c S) →
       permProb (fun σ =>
         ¬ (|density (templateGraph G (piOf e ι σ)) - (n / (m + 1) : ℝ) * density G ^ 3| ≤
             3 * c * ((n / (m + 1) : ℝ) * density G ^ 3) ∧
-          IsPairTypical G (templateGraph G (piOf e ι σ)) (6 * c) 16)) ≤
+          IsPairTypicalOn G (templateGraph G (piOf e ι σ)) (6 * c) 16 P)) ≤
         Real.exp (-(n : ℝ) ^ (1 / 2 : ℝ)) := by
   set K : ℝ := 924800 * 4 ^ 32 with hK
   set C : ℝ := 17 * 2 ^ 16 with hC
@@ -174,7 +177,7 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
     have h := Pseudorandom.eventually_const_le_rpow (c := (7 / 8 : ℝ)) (by norm_num) (10 ^ 15)
     obtain ⟨n₂, hn₂⟩ := Filter.eventually_atTop.1 (tendsto_natCast_atTop_atTop.eventually h)
     exact ⟨n₂, hn₂⟩
-  refine ⟨max (max n₁ n₂) 300, fun n hn m hm1 hm2 F _ _ _ e ι G _ c hc hcn htyp => ?_⟩
+  refine ⟨max (max n₁ n₂) 300, fun n hn m hm1 hm2 F _ _ _ e ι G _ c P _ hc hcn htyp hP => ?_⟩
   have hn1 : n₁ ≤ n := le_trans (le_max_left _ _) (le_trans (le_max_left _ _) hn)
   have hn2 : n₂ ≤ n := le_trans (le_max_right _ _) (le_trans (le_max_left _ _) hn)
   have hn300 : 300 ≤ n := le_trans (le_max_right _ _) hn
@@ -221,7 +224,7 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
   have hγ0 : 0 < γ := by positivity
   have hγ4 : 1 / 4 ≤ γ := by rw [hγ, div_le_div_iff₀ (by norm_num) hM0]; linarith
   -- the bad events
-  set 𝒮 := (univ : Finset (Finset (Fin n))).filter (fun S => 1 ≤ S.card ∧ S.card ≤ 16)
+  set 𝒮 := (univ : Finset (Finset (Fin n))).filter (fun S => 1 ≤ S.card ∧ S.card ≤ 16 ∧ P S)
   set bad1 : Perm (Fin m) → Prop := fun σ => 5 / 2 * c * (γ * d ^ 3) <
     |density (templateGraph G (piOf e ι σ)) - γ * d ^ 3|
   set bad2 : Finset (Fin n) → Finset (Fin n) → Perm (Fin m) → Prop := fun S Ss σ =>
@@ -229,15 +232,15 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
       |((pairNbhd G (templateGraph G (piOf e ι σ)) S Ss).card : ℝ) -
         d ^ S.card * (γ * d ^ 2) ^ Ss.card * n|
   have hsub : ∀ σ, ¬ (|density (templateGraph G (piOf e ι σ)) - γ * d ^ 3| ≤
-        3 * c * (γ * d ^ 3) ∧ IsPairTypical G (templateGraph G (piOf e ι σ)) (6 * c) 16) →
+        3 * c * (γ * d ^ 3) ∧ IsPairTypicalOn G (templateGraph G (piOf e ι σ)) (6 * c) 16 P) →
       bad1 σ ∨ ∃ S ∈ 𝒮, ∃ Ss ∈ S.powerset, bad2 S Ss σ := by
     intro σ hσ
     by_contra hcon
     push Not at hcon
     apply hσ
-    refine pairTypical_of_good G _ hc0.le hc hγ0 hd0 (not_lt.1 hcon.1) ?_
-    intro S Ss hSs h1 h16
-    exact not_lt.1 (hcon.2 S (mem_filter.2 ⟨mem_univ _, h1, h16⟩) Ss (mem_powerset.2 hSs))
+    refine pairTypicalOn_of_good G _ P hc0.le hc hγ0 hd0 (not_lt.1 hcon.1) ?_
+    intro S Ss hSs h1 h16 hPS
+    exact not_lt.1 (hcon.2 S (mem_filter.2 ⟨mem_univ _, h1, h16, hPS⟩) Ss (mem_powerset.2 hSs))
   -- probability bounds
   have hexp1 : permProb bad1 ≤ 2 * Real.exp (-(u ^ 6 / K)) := by
     refine (permProb_density_bad_le G e ι hm1 hm2 hn300 hc0.le hc hd0 hcd htyp).trans ?_
@@ -271,8 +274,8 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
     simp only [𝒮, mem_filter, mem_univ, true_and] at hS
     rw [mem_powerset] at hSs
     have hrs : Ss.card ≤ S.card := card_le_card hSs
-    refine (permProb_pair_bad_le G e ι S Ss hSs hS.2 hm1 hm2 hn300 hc0.le hc hd0 hcd
-      htyp).trans ?_
+    refine (permProb_pair_bad_le G e ι S Ss hSs hS.2.1 hm1 hm2 hn300 hc0.le hc hd0 hcd
+      htyp (hP S hS.2.2 hS.2.1)).trans ?_
     gcongr 2 * ?_
     set X := d ^ S.card * (γ * d ^ 2) ^ Ss.card * n with hX
     have hXlo := X_lower (s := S.card) (r := Ss.card) hd0 hd1 hγ4 hx0.le (by omega) (by omega)
@@ -282,7 +285,7 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
         _ ≤ (c * d ^ 48) * ((1 / 4) ^ 16 * n) / 10 := by gcongr
         _ = c * (d ^ 48 * (1 / 4) ^ 16 * n) / 10 := by ring
         _ ≤ c * X / 10 := by gcongr
-    have hr' : (Ss.card : ℝ) ≤ 16 := by exact_mod_cast (hrs.trans hS.2)
+    have hr' : (Ss.card : ℝ) ≤ 16 := by exact_mod_cast (hrs.trans hS.2.1)
     have hden : 2 * (m : ℝ) * (2 + 2 * Ss.card) ^ 2 ≤ 9248 * n := by
       have h1 : (2 + 2 * (Ss.card : ℝ)) ^ 2 ≤ 34 ^ 2 := by
         have : 0 ≤ (Ss.card : ℝ) := Nat.cast_nonneg _
@@ -303,10 +306,10 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
       intro S hS
       simp only [𝒮, mem_filter, mem_univ, true_and] at hS
       rw [sum_const, card_powerset, nsmul_eq_mul, mul_one]
-      exact_mod_cast Nat.pow_le_pow_right (by norm_num) hS.2
+      exact_mod_cast Nat.pow_le_pow_right (by norm_num) hS.2.1
     have h2 : (𝒮.card : ℝ) ≤ 17 * (n : ℝ) ^ 16 := by
       have : 𝒮 ⊆ (univ : Finset (Finset (Fin n))).filter (fun S => S.card ≤ 16) := by
-        intro S hS; simp only [𝒮, mem_filter, mem_univ, true_and] at hS ⊢; exact hS.2
+        intro S hS; simp only [𝒮, mem_filter, mem_univ, true_and] at hS ⊢; exact hS.2.1
       have h3 := (card_le_card this).trans (card_small_sets_le n (by omega))
       exact_mod_cast h3
     calc (∑ S ∈ 𝒮, ∑ _Ss ∈ S.powerset, (1 : ℝ)) ≤ ∑ _S ∈ 𝒮, (2 : ℝ) ^ 16 := sum_le_sum h1
@@ -334,6 +337,25 @@ theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ
     _ = 2 * (1 + C * (n : ℝ) ^ 16) * Real.exp (-((n : ℝ) ^ (3 / 4 : ℝ) / K)) := by
         rw [hu6]; ring
     _ ≤ Real.exp (-(n : ℝ) ^ (1 / 2 : ℝ)) := hn₁ n hn1
+
+
+/-- **Lemma 2.4, permutation form.** Here `π_σ = e ∘ σ ∘ ι` with `σ` a uniformly random
+permutation of `Fin m`, `2n ≤ m + 1 ≤ 4n`, and `γ = n / (m + 1)`. -/
+theorem lemma_2_4_perm : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n → ∀ m : ℕ, 2 * n ≤ m + 1 → m + 1 ≤ 4 * n →
+    ∀ (F : Type*) [AddCommGroup F] [Module (ZMod 2) F] [DecidableEq F]
+      (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
+      (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ),
+      c ≤ 1 / 100000 → (n : ℝ) ^ (-(1 / 8 : ℝ)) ≤ c * density G ^ 48 → IsCHTypical G c 16 →
+      permProb (fun σ =>
+        ¬ (|density (templateGraph G (piOf e ι σ)) - (n / (m + 1) : ℝ) * density G ^ 3| ≤
+            3 * c * ((n / (m + 1) : ℝ) * density G ^ 3) ∧
+          IsPairTypical G (templateGraph G (piOf e ι σ)) (6 * c) 16)) ≤
+        Real.exp (-(n : ℝ) ^ (1 / 2 : ℝ)) := by
+  obtain ⟨n₀, h⟩ := lemma_2_4_perm_on
+  refine ⟨n₀, fun n hn m hm1 hm2 F _ _ _ e ι G _ c hc hcn htyp => ?_⟩
+  have := h n hn m hm1 hm2 F e ι G c (fun _ => True) hc hcn (htyp.mono_h (by norm_num))
+    (fun S _ hS => htyp.goodSet hS)
+  simpa only [← isPairTypical_iff_on] using this
 
 /-! ### Lemma 2.4 -/
 
