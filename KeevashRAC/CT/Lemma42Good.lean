@@ -1,0 +1,268 @@
+/-
+Copyright (c) 2026 Juan Pablo Traverso Gianini. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Juan Pablo Traverso Gianini
+-/
+module
+
+public import KeevashRAC.RP.CompletionLemma42
+public import KeevashRAC.CT.TailGood
+
+/-!
+# Keevash, Lemma 4.2 for good configurations
+
+`completion_lemma_4_2G`: with probability at least `1 - exp(-n^{1/2})` over the random injection,
+for every linear extension `E = (L, H)` as in `completion_lemma_4_2` whose base is embedded with
+`HG16` image, the number `extCountG` of `L`-embeddings of `H` in `G*` with `HG16` image is
+`(1 ± 1.1 |H| c) d(G)^{|H \ H[F_E]|} γ^{|V(H) \ F_E|} 2^{g a}`.  No typicality is assumed: the
+hypotheses are the bad-extension bound `η` for `c`-good sets (`card_bad_insert_le`) and
+`10^5 · 1001 · (1000 + 16 · 1001^15 η) ≤ c d(G)^16 n`.
+-/
+
+@[expose] public section
+
+namespace KeevashRAC.CT
+
+open Finset Equiv Pseudorandom.Keevash Real Keevash Keevash.Completion
+
+variable {n m a k g : ℕ} {F : Type*} [AddCommGroup F] [Module (ZMod 2) F] [Fintype F]
+
+/-- The single-extension bound in the regime of Lemma 4.2. -/
+theorem perE_boundG (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
+    (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (H : SimpleGraph (Fin k)) (cst : Fin k → F)
+    (S : Fin k → Finset (Fin g)) {c : ℝ}
+    (hm : m + 1 = Fintype.card F) (hF : Fintype.card F = 2 ^ a) (h2n : 2 * n ≤ 2 ^ a)
+    (h4n : 2 ^ a ≤ 4 * n) (hn : 1 ≤ n) (h78 : (10 : ℝ) ^ 10 ≤ (n : ℝ) ^ (7 / 8 : ℝ))
+    (hc : c ≤ 1 / 10 ^ 8) (hcn : (n : ℝ) ^ (-(1 / 8 : ℝ)) ≤ c * density G ^ 500)
+    {η : ℝ} (hη : 0 ≤ η)
+    (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
+    (hkn' : 100 * 1001 * (1000 + 16 * 1001 ^ 15 * η) ≤ c * density G ^ 16 * n) (hk : k ≤ 1000)
+    (hdist : DistinctForms cst S) (hdeg : IsDegenerateExt H (baseSet S) 16)
+    (hH1 : 1 ≤ numEdges H) (hH : numEdges H ≤ 500)
+    (hM : ∃ M, IsLinTriangleDecomp H (linForm cst S) M) (hS : HasFullColumnRank S) (hg : 1 ≤ g) :
+    permProb (fun σ => BaseGood G c (piOf e ι σ) H cst (baseSet S) ∧
+      ¬ |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) H (linForm cst S) : ℝ) -
+          density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
+            ((2 : ℝ) ^ a) ^ g| ≤
+        11 / 10 * numEdges H * c * (density G ^ newEdges H (baseSet S) *
+          ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) * ((2 : ℝ) ^ a) ^ g)) ≤
+      2 * exp (-((n : ℝ) ^ (3 / 4 : ℝ) / (1600 * (1000 : ℝ) ^ 2 * 16 ^ 1000))) := by
+  classical
+  set d := density G with hd
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have hpos : (0 : ℝ) < (n : ℝ) ^ (-(1 / 8 : ℝ)) := by positivity
+  have hd0' : 0 ≤ d := density_nonneg' G
+  have hd1 : d ≤ 1 := Keevash.density_le_one G
+  have hd0 : 0 < d := by
+    rcases hd0'.lt_or_eq with h | h
+    · exact h
+    · have : c * d ^ 500 = 0 := by rw [← h]; ring
+      linarith
+  have hd500 : 0 < d ^ 500 := by positivity
+  have hc0 : 0 < c := by
+    have : 0 < c * d ^ 500 := lt_of_lt_of_le hpos hcn
+    exact pos_of_mul_pos_left this hd500.le
+  have hc1 : c ≤ 1 / 100 := by linarith [show (1 : ℝ) / 10 ^ 8 ≤ 1 / 100 by norm_num]
+  have hE : newEdges H (baseSet S) ≤ 500 := (newEdges_le_numEdges H _).trans hH
+  have hE' : (newEdges H (baseSet S) : ℝ) ≤ 500 := by exact_mod_cast hE
+  have hEc : (newEdges H (baseSet S) : ℝ) ^ 2 * c ≤ 1 / 100 := by
+    have : (newEdges H (baseSet S) : ℝ) ^ 2 ≤ 500 ^ 2 := by
+      gcongr
+    nlinarith
+  have hk' : (k : ℝ) ≤ 1000 := by exact_mod_cast hk
+  have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
+  have hsq : ((k : ℝ) + 1) ^ 2 ≤ 1001 ^ 2 := by gcongr; linarith
+  have h78' := rpow_neg_eighth_mul hn
+  have hcd16 : c * d ^ 500 ≤ c * d ^ 16 := by
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one hd0.le hd1 (by norm_num)) hc0.le
+  have hcge : c * d ^ 500 ≤ c := by
+    have : d ^ 500 ≤ 1 := pow_le_one₀ hd0.le hd1
+    nlinarith
+  have hkn : 100 * (((Fintype.card (Fin k)) : ℝ) + 1) *
+      (((Fintype.card (Fin k)) : ℝ) + 16 * (((Fintype.card (Fin k)) : ℝ) + 1) ^ 15 * η) ≤
+        c * d ^ 16 * n := by
+    rw [Fintype.card_fin]
+    have h1 : (k : ℝ) + 1 ≤ 1001 := by linarith
+    have h2 : ((k : ℝ) + 1) ^ 15 ≤ 1001 ^ 15 := by gcongr
+    calc 100 * ((k : ℝ) + 1) * ((k : ℝ) + 16 * ((k : ℝ) + 1) ^ 15 * η)
+        ≤ 100 * 1001 * (1000 + 16 * 1001 ^ 15 * η) := by gcongr
+      _ ≤ c * d ^ 16 * n := hkn'
+  have hkP : 1000 * (((Fintype.card (Fin k)) : ℝ) + 1) ^ 2 ≤ c * 2 ^ a := by
+    rw [Fintype.card_fin]
+    have h2a : (2 : ℝ) * n ≤ 2 ^ a := by exact_mod_cast h2n
+    have : (n : ℝ) ^ (7 / 8 : ℝ) ≤ c * n := by
+      rw [← h78']; exact mul_le_mul_of_nonneg_right (hcn.trans hcge) hn0.le
+    nlinarith
+  obtain ⟨M, hMd⟩ := hM
+  have htri := cover_of_decomp hMd
+  have h := perm_tailG_le' e ι G H cst S hm hF (by omega) hc0 hc1 hd0 hdist hdeg hg hS htri
+    hEc hη hbad hkn hkP
+  simp only [Fintype.card_fin] at h
+  have hk1 : 1 ≤ k := by
+    have := le_card_of_fullRank hS
+    rw [Fintype.card_fin] at this
+    omega
+  have hexp := tail_exp_le (n := n) (m := m) (a := a) (g := g) (k := k)
+    (k' := k - (baseSet S).card) (E := newEdges H (baseSet S)) (K := 1000) (D := 500) (c := c)
+    (d := d) hg hk1 hk (by omega) hE hd0 hd1 hn hcn (by rw [hm, hF]) h2n h4n
+  have hFr : ((Fintype.card F : ℕ) : ℝ) = (2 : ℝ) ^ a := by rw [hF]; push_cast; rfl
+  rw [hFr] at h
+  refine le_trans (permProb_mono fun σ hσ => ⟨hσ.1, ?_⟩) (h.trans hexp)
+  have hlt := not_le.1 hσ.2
+  set T := d ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
+    ((2 : ℝ) ^ a) ^ g
+  have hT0 : 0 ≤ T := by positivity
+  have hH1' : (1 : ℝ) ≤ numEdges H := by exact_mod_cast hH1
+  have hEH : (newEdges H (baseSet S) : ℝ) ≤ numEdges H := by
+    exact_mod_cast newEdges_le_numEdges H _
+  have : (newEdges H (baseSet S) + 1 / 10) * c * T ≤ 11 / 10 * numEdges H * c * T := by
+    have hcT : 0 ≤ c * T := by positivity
+    nlinarith
+  linarith
+
+open Classical in
+/-- The bad event of Lemma 4.2 for one linear extension. -/
+def BadExtG (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (pv : Fin n → F) (a : ℕ) (c : ℝ)
+    (k g : ℕ) (H : SimpleGraph (Fin k)) (cst : Fin k → F) (S : Fin k → Finset (Fin g)) : Prop :=
+  DistinctForms cst S ∧ IsDegenerateExt H (baseSet S) 16 ∧
+    1 ≤ numEdges H ∧ numEdges H ≤ 500 ∧
+    (∃ M, IsLinTriangleDecomp H (linForm cst S) M) ∧ HasFullColumnRank S ∧ 1 ≤ g ∧
+    BaseGood G c pv H cst (baseSet S) ∧
+    ¬ |(extCountG G (templateGraph G pv) c pv H (linForm cst S) : ℝ) -
+        density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
+          ((2 : ℝ) ^ a) ^ g| ≤
+      11 / 10 * numEdges H * c * (density G ^ newEdges H (baseSet S) *
+        ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) * ((2 : ℝ) ^ a) ^ g)
+
+open Classical in
+/-- **Keevash, Lemma 4.2** (linear extensions), explicit "whp" form.
+
+For `n ≥ n₀`: let `F` be an `𝔽₂`-vector space with `|F| = 2^a`, `2^{a-2} < n ≤ 2^{a-1}`,
+`γ = n / 2^a`, let `G` be a `(c, 16)`-typical graph on `Fin n` with `c ≤ 10⁻⁸` and
+`n^{-1/8} ≤ c d(G)^{500}`, and let `π : Fin n ↪ F \ {0}` be a uniformly random injection, with
+template graph `G* = templateGraph G π`.  Then with probability at least `1 - exp(-n^{1/2})`, for
+every linear extension `E = (L, H)` (`H` a graph on `Fin k`, `L_v(y) = c_v + ∑_{i ∈ S_v} yᵢ`,
+base `F_E = {v : S_v = ∅}`) with
+* `k ≤ 1000`, `1 ≤ |H| ≤ 500`, pairwise distinct forms, `16`-degenerate,
+* a triangle decomposition `M` of `H` with `L_x + L_y = L_z` for all `xyz ∈ M`,
+* incidence matrix of `{S_v}` of full column rank `g ≥ 1`,
+* base values `c_v` (`v ∈ F_E`) that are the images of a copy of `H[F_E]` in `G`,
+
+we have `X_E(G*) = (1 ± 1.1 |H| c) d(G)^{|H \ H[F_E]|} γ^{|V(H) \ F_E|} 2^{g a}`. -/
+theorem completion_lemma_4_2G : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n →
+    ∀ (F : Type*) [Fintype F] [DecidableEq F] [AddCommGroup F] [Module (ZMod 2) F] (a : ℕ),
+      Fintype.card F = 2 ^ a → 2 ^ (a - 2) < n → n ≤ 2 ^ (a - 1) →
+    ∀ (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ),
+      c ≤ 1 / 10 ^ 8 → (n : ℝ) ^ (-(1 / 8 : ℝ)) ≤ c * density G ^ 500 → ∀ η : ℝ, 0 ≤ η →
+      (∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+        ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η) →
+      100 * 1001 * (1000 + 16 * 1001 ^ 15 * η) ≤ c * density G ^ 16 * n →
+      injProb (fun φ : Fin n ↪ {v : F // v ≠ 0} =>
+        ∃ k ≤ 1000, ∃ g : ℕ, ∃ (H : SimpleGraph (Fin k)) (cst : Fin k → F)
+          (S : Fin k → Finset (Fin g)),
+          DistinctForms cst S ∧ IsDegenerateExt H (baseSet S) 16 ∧
+          1 ≤ numEdges H ∧ numEdges H ≤ 500 ∧
+          (∃ M, IsLinTriangleDecomp H (linForm cst S) M) ∧ HasFullColumnRank S ∧ 1 ≤ g ∧
+          BaseGood G c (fun v => (φ v : F)) H cst (baseSet S) ∧
+          ¬ |(extCountG G (templateGraph G (fun v => (φ v : F))) c (fun v => (φ v : F)) H
+                (linForm cst S) : ℝ) -
+              density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
+                ((2 : ℝ) ^ a) ^ g| ≤
+            11 / 10 * numEdges H * c * (density G ^ newEdges H (baseSet S) *
+              ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) * ((2 : ℝ) ^ a) ^ g)) ≤
+        Real.exp (-(n : ℝ) ^ (1 / 2 : ℝ)) := by
+  set Kc : ℝ := 1600 * (1000 : ℝ) ^ 2 * 16 ^ 1000 with hKc
+  obtain ⟨n₁, hn₁⟩ := eventually_tail_le_pow (C := (extFamilyConst : ℝ) * 4 ^ 1000) (K := Kc)
+    1000 (by positivity) (by positivity)
+  obtain ⟨n₂, hn₂⟩ : ∃ n₂ : ℕ, ∀ n : ℕ, n₂ ≤ n → (10 : ℝ) ^ 10 ≤ (n : ℝ) ^ (7 / 8 : ℝ) := by
+    have h := Pseudorandom.eventually_const_le_rpow (c := (7 / 8 : ℝ)) (by norm_num) (10 ^ 10)
+    obtain ⟨n₂, hn₂⟩ := Filter.eventually_atTop.1 (tendsto_natCast_atTop_atTop.eventually h)
+    exact ⟨n₂, hn₂⟩
+  refine ⟨1 / 2, by norm_num, max (max n₁ n₂) 1,
+    fun n hn F _ _ _ _ a hF h1 h2 G _ c hc hcn η hη hbad hkn' => ?_⟩
+  have hn1 : n₁ ≤ n := le_trans (le_max_left _ _) (le_trans (le_max_left _ _) hn)
+  have hn2 : n₂ ≤ n := le_trans (le_max_right _ _) (le_trans (le_max_left _ _) hn)
+  have hn0 : 1 ≤ n := le_trans (le_max_right _ _) hn
+  obtain ⟨m, e, ι, hm, h2n, h4n, hinj⟩ := model_setup F hF h1 h2
+  rw [hinj]
+  set τ : ℝ := 2 * exp (-((n : ℝ) ^ (3 / 4 : ℝ) / Kc)) with hτ
+  have hτ0 : 0 ≤ τ := by positivity
+  have hper : ∀ (k g : ℕ) (H : SimpleGraph (Fin k)) (cst : Fin k → F)
+      (S : Fin k → Finset (Fin g)), k ≤ 1000 →
+      permProb (fun σ => BadExtG G (piOf e ι σ) a c k g H cst S) ≤ τ := by
+    intro k g H cst S hk
+    by_cases hyp : DistinctForms cst S ∧ IsDegenerateExt H (baseSet S) 16 ∧
+        1 ≤ numEdges H ∧ numEdges H ≤ 500 ∧
+        (∃ M, IsLinTriangleDecomp H (linForm cst S) M) ∧ HasFullColumnRank S ∧ 1 ≤ g
+    · obtain ⟨hdist, hdeg, hH1, hH, hM, hS, hg⟩ := hyp
+      refine (permProb_mono ?_).trans (perE_boundG e ι G H cst S hm hF h2n h4n hn0 (hn₂ n hn2) hc
+        hcn hη hbad hkn' hk hdist hdeg hH1 hH hM hS hg)
+      intro σ hσ
+      exact ⟨hσ.2.2.2.2.2.2.2.1, hσ.2.2.2.2.2.2.2.2⟩
+    · refine le_trans (permProb_mono fun σ hσ => hyp ⟨hσ.1, hσ.2.1, hσ.2.2.1, hσ.2.2.2.1,
+        hσ.2.2.2.2.1, hσ.2.2.2.2.2.1, hσ.2.2.2.2.2.2.1⟩) ?_
+      rw [permProb_false]; exact hτ0
+  calc permProb _
+      ≤ permProb (fun σ => ∃ k ∈ range 1001, ∃ g ∈ range (k + 1),
+          ∃ H ∈ (univ : Finset (SimpleGraph (Fin k))), ∃ cst ∈ (univ : Finset (Fin k → F)),
+          ∃ S ∈ (univ : Finset (Fin k → Finset (Fin g))),
+            BadExtG G (piOf e ι σ) a c k g H cst S) := by
+        refine permProb_mono fun σ hσ => ?_
+        obtain ⟨k, hk, g, H, cst, S, hb⟩ := hσ
+        have hgk : g ≤ k := by
+          have := le_card_of_fullRank hb.2.2.2.2.2.1
+          rwa [Fintype.card_fin] at this
+        exact ⟨k, mem_range.2 (by omega), g, mem_range.2 (by omega), H, mem_univ _, cst,
+          mem_univ _, S, mem_univ _, hb⟩
+    _ ≤ ∑ k ∈ range 1001, ∑ g ∈ range (k + 1), ∑ H : SimpleGraph (Fin k), ∑ cst : Fin k → F,
+          ∑ S : Fin k → Finset (Fin g),
+            permProb (fun σ => BadExtG G (piOf e ι σ) a c k g H cst S) := by
+        refine (permProb_exists_le _ _).trans (sum_le_sum fun k _ => ?_)
+        refine (permProb_exists_le _ _).trans (sum_le_sum fun g _ => ?_)
+        refine (permProb_exists_le _ _).trans (sum_le_sum fun H _ => ?_)
+        refine (permProb_exists_le _ _).trans (sum_le_sum fun cst _ => ?_)
+        exact permProb_exists_le _ _
+    _ ≤ ∑ k ∈ range 1001, ∑ g ∈ range (k + 1), ∑ _H : SimpleGraph (Fin k), ∑ _cst : Fin k → F,
+          ∑ _S : Fin k → Finset (Fin g), τ := by
+        refine sum_le_sum fun k hk => sum_le_sum fun g _ => sum_le_sum fun H _ =>
+          sum_le_sum fun cst _ => sum_le_sum fun S _ => hper k g H cst S ?_
+        have := mem_range.1 hk; omega
+    _ ≤ ∑ k ∈ range 1001, ∑ g ∈ range (k + 1), (Fintype.card (SimpleGraph (Fin k)) *
+          Fintype.card (Fin k → Finset (Fin g)) : ℝ) * ((4 * n : ℝ) ^ 1000 * τ) := by
+        refine sum_le_sum fun k hk => sum_le_sum fun g _ => ?_
+        simp only [sum_const, card_univ, nsmul_eq_mul, Fintype.card_fun, Fintype.card_fin]
+        push_cast
+        have hk' : k ≤ 1000 := by have := mem_range.1 hk; omega
+        have hFn : (Fintype.card F : ℝ) ≤ 4 * n := by
+          rw [hF]; push_cast; exact_mod_cast h4n
+        have hF1 : (1 : ℝ) ≤ Fintype.card F := by
+          have : 1 ≤ Fintype.card F := Fintype.card_pos_iff.2 ⟨0⟩
+          exact_mod_cast this
+        have hpow : (Fintype.card F : ℝ) ^ k ≤ (4 * n : ℝ) ^ 1000 :=
+          calc (Fintype.card F : ℝ) ^ k ≤ (Fintype.card F : ℝ) ^ 1000 :=
+                pow_le_pow_right₀ hF1 hk'
+            _ ≤ (4 * n : ℝ) ^ 1000 := pow_le_pow_left₀ (by positivity) hFn _
+        have h0 : (0 : ℝ) ≤ (Fintype.card (SimpleGraph (Fin k)) : ℝ) *
+            (Fintype.card (Finset (Fin g)) : ℝ) ^ k := by positivity
+        calc (Fintype.card (SimpleGraph (Fin k)) : ℝ) * ((Fintype.card F : ℝ) ^ k *
+              ((Fintype.card (Finset (Fin g)) : ℝ) ^ k * τ))
+            = ((Fintype.card (SimpleGraph (Fin k)) : ℝ) *
+              (Fintype.card (Finset (Fin g)) : ℝ) ^ k) * ((Fintype.card F : ℝ) ^ k * τ) := by
+              ring
+          _ ≤ ((Fintype.card (SimpleGraph (Fin k)) : ℝ) *
+              (Fintype.card (Finset (Fin g)) : ℝ) ^ k) * ((4 * n : ℝ) ^ 1000 * τ) := by
+              gcongr
+    _ = (extFamilyConst : ℝ) * ((4 * n : ℝ) ^ 1000 * τ) := by
+        rw [extFamilyConst]
+        push_cast
+        simp only [Finset.sum_mul]
+    _ ≤ 2 * (1 + (extFamilyConst : ℝ) * 4 ^ 1000 * (n : ℝ) ^ 1000) *
+          exp (-((n : ℝ) ^ (3 / 4 : ℝ) / Kc)) := by
+        rw [hτ]
+        have : (0 : ℝ) ≤ exp (-((n : ℝ) ^ (3 / 4 : ℝ) / Kc)) := (exp_pos _).le
+        nlinarith [mul_pow (4 : ℝ) n 1000]
+    _ ≤ exp (-(n : ℝ) ^ (1 / 2 : ℝ)) := by
+        exact hn₁ n hn1
+
+end KeevashRAC.CT
