@@ -116,6 +116,108 @@ lemma permProb_inv (Q : Perm (Fin m) → Prop) : permProb (fun σ => Q σ⁻¹) 
     (fun _ _ _ _ h => inv_injective h)
     (fun ρ hρ => ⟨ρ⁻¹, by simpa using hρ, inv_inv ρ⟩)
 
+/-- **Concentration for one linear extension**, generic form: `Y_R` (the `y` realised by an
+injective `φ` with `R φ`) on a class-invariant event `Bok` on which the extensions of the base
+satisfy the bounds of `classMean_YcountR_near`. -/
+theorem perm_tailR_le (R : (κ → Fin n) → Prop) (Bok : Perm (Fin m) → Prop)
+    (hBcl : ∀ ρ ρ', ρ' ∈ permClass (basePos e cst (baseSet S)) ρ → (Bok ρ' ↔ Bok ρ))
+    (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ a) (hn : 0 < n)
+    {c : ℝ} (hc0 : 0 < c) (hc1 : c ≤ 1 / 100)
+    (hd0 : 0 < density G) (hdist : DistinctForms cst S)
+    (hg : 1 ≤ g) (hS : HasFullColumnRank S)
+    (hEc : (newEdges H (baseSet S) : ℝ) ^ 2 * c ≤ 1 / 100)
+    (hkP : 1000 * ((Fintype.card κ : ℝ) + 1) ^ 2 ≤ c * 2 ^ a)
+    (hext : ∀ ρ, Bok ρ → ∃ φ₀ : κ → Fin n,
+      (∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) ∧
+      (1 - newEdges H (baseSet S) * c - c / 100) * (density G ^ newEdges H (baseSet S) *
+        (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) ≤ (extSetR R S φ₀).card ∧
+      ((extSetR R S φ₀).card : ℝ) ≤ Real.exp (newEdges H (baseSet S) * c) *
+        (density G ^ newEdges H (baseSet S) * (n : ℝ) ^ (Fintype.card κ - (baseSet S).card))) :
+    permProb (fun ρ => Bok ρ ∧
+      (newEdges H (baseSet S) + 1 / 10) * c *
+          (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
+            (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) <
+        |(YcountR e ι R cst S ρ : ℝ) -
+          density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
+            (baseSet S).card) * ((2 : ℝ) ^ a) ^ g|) ≤
+      2 * Real.exp (-((c * (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^
+          (Fintype.card κ - (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) / 20) ^ 2 /
+        (2 * m * (2 * Fintype.card κ * Fintype.card F ^ (g - 1) : ℝ) ^ 2))) := by
+  classical
+  set B := baseSet S
+  set E := newEdges H B
+  set T := density G ^ E * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ - B.card) * ((2 : ℝ) ^ a) ^ g
+    with hT
+  set A := basePos e cst B
+  set b : ℝ := 2 * Fintype.card κ * Fintype.card F ^ (g - 1) with hb
+  have hk1 : 1 ≤ Fintype.card κ := le_trans hg (le_card_of_fullRank hS)
+  have hF0 : 0 < Fintype.card F := Fintype.card_pos_iff.2 ⟨0⟩
+  have hb0 : 0 < b := by
+    rw [hb]
+    have : (1 : ℝ) ≤ Fintype.card κ := by exact_mod_cast hk1
+    positivity
+  have hT0 : 0 < T := by rw [hT]; positivity
+  set f : Perm (Fin m) → ℝ := fun ρ =>
+    if Bok ρ then (YcountR e ι R cst S ρ : ℝ) else T with hf
+  -- Lipschitz
+  have hfL : ∀ (ρ : Perm (Fin m)) (i j : Fin m), i ∉ A → j ∉ A →
+      |f (ρ * swap i j) - f ρ| ≤ b := by
+    intro ρ i j hi hj
+    have hcl : ρ * swap i j ∈ permClass A ρ := by
+      rw [mem_permClass]
+      intro x hx
+      have hxi : x ≠ i := fun h => hi (h ▸ hx)
+      have hxj : x ≠ j := fun h => hj (h ▸ hx)
+      simp [swap_apply_of_ne_of_ne hxi hxj]
+    have hiff := hBcl ρ _ hcl
+    simp only [hf]
+    by_cases hbase : Bok ρ
+    · rw [if_pos (hiff.2 hbase), if_pos hbase]
+      exact YcountR_lipschitz e ι R cst S ρ hi hj
+    · rw [if_neg (fun h => hbase (hiff.1 h)), if_neg hbase, sub_self, abs_zero]
+      exact hb0.le
+  -- class means
+  have hfmean : ∀ ρ, |classMean A f ρ - T| ≤ (E + 1 / 20) * c * T := by
+    intro ρ
+    by_cases hbase : Bok ρ
+    · have heq : classMean A f ρ =
+          classMean A (fun ρ' => (YcountR e ι R cst S ρ' : ℝ)) ρ := by
+        unfold classMean
+        congr 1
+        refine sum_congr rfl fun ρ' hρ' => ?_
+        simp only [hf]
+        rw [if_pos ((hBcl ρ ρ' hρ').2 hbase)]
+      rw [heq]
+      exact classMean_YcountR_near e ι G H cst S R hm hFa hc0.le hc1 hdist hg hEc hkP ρ
+        (hext ρ hbase)
+    · have heq : classMean A f ρ = T := by
+        unfold classMean
+        have : ∑ ρ' ∈ permClass A ρ, f ρ' = ∑ _ρ' ∈ permClass A ρ, T := by
+          refine sum_congr rfl fun ρ' hρ' => ?_
+          simp only [hf]
+          rw [if_neg (fun h => hbase ((hBcl ρ ρ' hρ').1 h))]
+        rw [this, sum_const, card_permClass, nsmul_eq_mul]
+        have : ((Fintype.card (Fin m) - A.card).factorial : ℝ) ≠ 0 := by positivity
+        field_simp
+      rw [heq, sub_self, abs_zero]
+      positivity
+  have ht : 0 < c * T / 20 := by positivity
+  have htail := card_tail_le_of_classMean A f hb0 hfL hfmean ht
+  rw [Fintype.card_fin] at htail
+  unfold permProb
+  have hfac : (0 : ℝ) < m.factorial := by exact_mod_cast Nat.factorial_pos m
+  rw [div_le_iff₀ hfac]
+  refine le_trans ?_ (htail.trans_eq (by ring))
+  have hsub : univ.filter (fun ρ => Bok ρ ∧
+      (E + 1 / 10) * c * T < |(YcountR e ι R cst S ρ : ℝ) - T|) ⊆
+      univ.filter (fun ρ => (E + 1 / 20) * c * T + c * T / 20 < |f ρ - T|) := by
+    intro ρ hρ
+    simp only [mem_filter, mem_univ, true_and] at hρ ⊢
+    obtain ⟨hbase, hlt⟩ := hρ
+    simp only [hf, if_pos hbase]
+    linarith
+  exact_mod_cast card_le_card hsub
+
 /-- **Concentration for one linear extension** (permutation form). -/
 theorem perm_tail_le (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ a)
     (hn : 0 < n) {c : ℝ} (htyp : IsCHTypical G c 16) (hc0 : 0 < c) (hc1 : c ≤ 1 / 100)
@@ -137,80 +239,13 @@ theorem perm_tail_le (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ a
           (Fintype.card κ - (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) / 20) ^ 2 /
         (2 * m * (2 * Fintype.card κ * Fintype.card F ^ (g - 1) : ℝ) ^ 2))) := by
   classical
-  set B := baseSet S
-  set E := newEdges H B
-  set T := density G ^ E * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ - B.card) * ((2 : ℝ) ^ a) ^ g
-    with hT
-  set A := basePos e cst B
-  set b : ℝ := 2 * Fintype.card κ * Fintype.card F ^ (g - 1) with hb
-  have hk1 : 1 ≤ Fintype.card κ := le_trans hg (le_card_of_fullRank hS)
-  have hF0 : 0 < Fintype.card F := Fintype.card_pos_iff.2 ⟨0⟩
-  have hb0 : 0 < b := by
-    rw [hb]
-    have : (1 : ℝ) ≤ Fintype.card κ := by exact_mod_cast hk1
-    positivity
-  have hT0 : 0 < T := by rw [hT]; positivity
-  set f : Perm (Fin m) → ℝ := fun ρ =>
-    if BaseEmbedded G (piOf e ι ρ⁻¹) H cst B then (Ycount e ι G H cst S ρ : ℝ) else T with hf
-  -- Lipschitz
-  have hfL : ∀ (ρ : Perm (Fin m)) (i j : Fin m), i ∉ A → j ∉ A →
-      |f (ρ * swap i j) - f ρ| ≤ b := by
-    intro ρ i j hi hj
-    have hcl : ρ * swap i j ∈ permClass A ρ := by
-      rw [mem_permClass]
-      intro x hx
-      have hxi : x ≠ i := fun h => hi (h ▸ hx)
-      have hxj : x ≠ j := fun h => hj (h ▸ hx)
-      simp [swap_apply_of_ne_of_ne hxi hxj]
-    have hiff := baseEmbedded_class e ι G H cst S hcl
-    simp only [hf]
-    by_cases hbase : BaseEmbedded G (piOf e ι ρ⁻¹) H cst B
-    · rw [if_pos (hiff.2 hbase), if_pos hbase]
-      exact Ycount_lipschitz e ι G H cst S ρ hi hj
-    · rw [if_neg (fun h => hbase (hiff.1 h)), if_neg hbase, sub_self, abs_zero]
-      exact hb0.le
-  -- class means
-  have hfmean : ∀ ρ, |classMean A f ρ - T| ≤ (E + 1 / 20) * c * T := by
-    intro ρ
-    by_cases hbase : BaseEmbedded G (piOf e ι ρ⁻¹) H cst B
-    · have heq : classMean A f ρ =
-          classMean A (fun ρ' => (Ycount e ι G H cst S ρ' : ℝ)) ρ := by
-        unfold classMean
-        congr 1
-        refine sum_congr rfl fun ρ' hρ' => ?_
-        simp only [hf]
-        rw [if_pos ((baseEmbedded_class e ι G H cst S hρ').2 hbase)]
-      rw [heq]
-      exact classMean_Ycount_near e ι G H cst S hm hFa hn htyp hc0.le hc1 hd0 hdist hdeg hg
-        hEc hkn hkP ρ hbase
-    · have heq : classMean A f ρ = T := by
-        unfold classMean
-        have : ∑ ρ' ∈ permClass A ρ, f ρ' = ∑ _ρ' ∈ permClass A ρ, T := by
-          refine sum_congr rfl fun ρ' hρ' => ?_
-          simp only [hf]
-          rw [if_neg (fun h => hbase ((baseEmbedded_class e ι G H cst S hρ').1 h))]
-        rw [this, sum_const, card_permClass, nsmul_eq_mul]
-        have : ((Fintype.card (Fin m) - A.card).factorial : ℝ) ≠ 0 := by positivity
-        field_simp
-      rw [heq, sub_self, abs_zero]
-      positivity
-  have ht : 0 < c * T / 20 := by positivity
-  have htail := card_tail_le_of_classMean A f hb0 hfL hfmean ht
-  rw [Fintype.card_fin] at htail
-  unfold permProb
-  have hfac : (0 : ℝ) < m.factorial := by exact_mod_cast Nat.factorial_pos m
-  rw [div_le_iff₀ hfac]
-  refine le_trans ?_ (htail.trans_eq (by ring))
-  have hsub : univ.filter (fun ρ => BaseEmbedded G (piOf e ι ρ⁻¹) H cst B ∧
-      (E + 1 / 10) * c * T <
-        |(extCount (templateGraph G (piOf e ι ρ⁻¹)) (piOf e ι ρ⁻¹) H (linForm cst S) : ℝ) - T|) ⊆
-      univ.filter (fun ρ => (E + 1 / 20) * c * T + c * T / 20 < |f ρ - T|) := by
-    intro ρ hρ
-    simp only [mem_filter, mem_univ, true_and] at hρ ⊢
-    obtain ⟨hbase, hlt⟩ := hρ
-    simp only [hf, if_pos hbase]
-    rw [extCount_eq_Ycount e ι G H cst S hS htri ρ] at hlt
-    linarith
-  exact_mod_cast card_le_card hsub
+  refine le_trans (permProb_mono fun ρ hρ => ⟨hρ.1, ?_⟩)
+    (perm_tailR_le e ι G H cst S (adjR G H) (fun ρ => BaseEmbedded G (piOf e ι ρ⁻¹) H cst (baseSet S))
+      (fun ρ ρ' h => baseEmbedded_class e ι G H cst S h) hm hFa hn hc0 hc1 hd0 hdist hg hS hEc hkP
+      (fun ρ hb => extBounds_of_baseEmbedded e ι G H cst S hn htyp hc0.le hc1 hd0 hdist hdeg hkn ρ
+        hb))
+  have h2 := hρ.2
+  rw [extCount_eq_Ycount e ι G H cst S hS htri ρ] at h2
+  exact h2
 
 end Keevash.Completion

@@ -159,22 +159,26 @@ lemma card_basePos (hdist : DistinctForms cst S) (h0 : ∀ v ∈ baseSet S, cst 
 set_option maxHeartbeats 1000000 in
 /-- **The conditional expectation of `Y`** is `(1 ± (e + 1/20) c) T`, for every `ρ` for which the
 base is embedded. -/
-theorem classMean_Ycount_near (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ a)
-    (hn : 0 < n) {c : ℝ} (htyp : IsCHTypical G c 16) (hc0 : 0 ≤ c) (hc1 : c ≤ 1 / 100)
-    (hd0 : 0 < density G) (hdist : DistinctForms cst S) (hdeg : IsDegenerateExt H (baseSet S) 16)
+theorem classMean_YcountR_near (R : (κ → Fin n) → Prop) (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ a)
+    {c : ℝ} (hc0 : 0 ≤ c) (hc1 : c ≤ 1 / 100)
+    (hdist : DistinctForms cst S)
     (hg : 1 ≤ g)
     (hEc : (newEdges H (baseSet S) : ℝ) ^ 2 * c ≤ 1 / 100)
-    (hkn : 100 * ((Fintype.card κ : ℝ) + 1) ^ 2 ≤ c * density G ^ 16 * n)
     (hkP : 1000 * ((Fintype.card κ : ℝ) + 1) ^ 2 ≤ c * 2 ^ a)
-    (ρ : Perm (Fin m)) (hbase : BaseEmbedded G (piOf e ι ρ⁻¹) H cst (baseSet S)) :
-    |classMean (basePos e cst (baseSet S)) (fun ρ' => (Ycount e ι G H cst S ρ' : ℝ)) ρ -
+    (ρ : Perm (Fin m)) (hbase : ∃ φ₀ : κ → Fin n,
+      (∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) ∧
+      (1 - newEdges H (baseSet S) * c - c / 100) * (density G ^ newEdges H (baseSet S) *
+        (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) ≤ (extSetR R S φ₀).card ∧
+      ((extSetR R S φ₀).card : ℝ) ≤ Real.exp (newEdges H (baseSet S) * c) *
+        (density G ^ newEdges H (baseSet S) * (n : ℝ) ^ (Fintype.card κ - (baseSet S).card))) :
+    |classMean (basePos e cst (baseSet S)) (fun ρ' => (YcountR e ι R cst S ρ' : ℝ)) ρ -
         density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
           (baseSet S).card) * ((2 : ℝ) ^ a) ^ g| ≤
       (newEdges H (baseSet S) + 1 / 20) * c *
         (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
           (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) := by
   classical
-  obtain ⟨φ₀, hφ₀, hadj⟩ := hbase
+  obtain ⟨φ₀, hφ₀, hNlo', hNhi⟩ := hbase
   set B := baseSet S with hB
   set k := Fintype.card κ with hk
   set k' := k - B.card with hk'
@@ -194,27 +198,23 @@ theorem classMean_Ycount_near (hm : m + 1 = Fintype.card F) (hFa : Fintype.card 
   have hBk : B.card ≤ k := card_le_univ B
   -- base constants
   have h0 : ∀ v ∈ B, cst v ≠ 0 := fun v hv h => piOf_ne_zero e ι ρ⁻¹ (φ₀ v) (by rw [hφ₀ v hv, h])
-  have hinj : Set.InjOn φ₀ B := by
-    intro u hu v hv huv
-    have hu' : S u = ∅ := by simpa [hB, baseSet] using hu
-    have hv' : S v = ∅ := by simpa [hB, baseSet] using hv
-    have : cst u = cst v := by rw [← hφ₀ u hu, ← hφ₀ v hv, huv]
-    exact hdist (Prod.ext this (show S u = S v by rw [hu', hv']))
   -- the exact formula
-  have hsum := sum_class_Ycount e ι G H cst S ρ φ₀ hφ₀
+  have hsum := sum_class_YcountR e ι R cst S ρ φ₀ hφ₀
   have hA := card_basePos e cst S hdist h0
-  have hmean : classMean (basePos e cst B) (fun ρ' => (Ycount e ι G H cst S ρ' : ℝ)) ρ =
-      (nondegSet cst S).card * (extSet G H S φ₀).card *
+  have hmean : classMean (basePos e cst B) (fun ρ' => (YcountR e ι R cst S ρ' : ℝ)) ρ =
+      (nondegSet cst S).card * (extSetR R S φ₀).card *
         (((m - k).factorial : ℝ) / (m - B.card).factorial) := by
     rw [classMean, ← Nat.cast_sum, hsum, Fintype.card_fin, hA]
     push_cast; ring
   rw [hmean]
   -- bounds on the three factors
   set D := ((nondegSet cst S).card : ℝ)
-  set N := ((extSet G H S φ₀).card : ℝ)
+  set N := ((extSetR R S φ₀).card : ℝ)
   set R := ((m - k).factorial : ℝ) / (m - B.card).factorial
   set X := d ^ E * (n : ℝ) ^ k'
-  have hX0 : 0 ≤ X := by positivity
+  have hX0 : 0 ≤ X := by
+    have : 0 ≤ d := by rw [hd]; unfold density; positivity
+    positivity
   -- `D`
   have hDtot : (nondegSet cst S).card + (univ.filter (IsDegenerate cst S)).card =
       Fintype.card F ^ g := by
@@ -243,33 +243,6 @@ theorem classMean_Ycount_near (hm : m + 1 = Fintype.card F) (hFa : Fintype.card 
       simp only [D]; rw [← hPF]; exact_mod_cast hDtot
     have : (0 : ℝ) ≤ (univ.filter (IsDegenerate cst S)).card := Nat.cast_nonneg _
     linarith
-  -- `N`
-  set δ : ℝ := c / (100 * ((k : ℝ) + 1)) with hδ
-  have hδ0 : 0 ≤ δ := by positivity
-  have hkδ : (k : ℝ) ≤ δ * d ^ 16 * n := by
-    rw [hδ, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
-    nlinarith
-  have hcδ : 16 * c + δ ≤ 1 := by
-    have : δ ≤ c := by
-      rw [hδ, div_le_iff₀ (by positivity)]; nlinarith
-    linarith
-  have hN := card_ext_bounds G H B φ₀ htyp hc0 hδ0 hd0 hkδ hcδ hinj hadj hdeg hn
-  have hext : extSet G H S φ₀ = univ.filter (fun φ : κ → Fin n => (∀ v ∈ B, φ v = φ₀ v) ∧
-      Function.Injective φ ∧ ∀ a b, H.Adj a b → G.Adj (φ a) (φ b)) := rfl
-  rw [← hext] at hN
-  obtain ⟨hNlo, hNhi⟩ := hN
-  have hk'δ : (k' : ℝ) * δ ≤ c / 100 := by
-    have : (k' : ℝ) ≤ k + 1 := by
-      have : k' ≤ k := Nat.sub_le _ _
-      have : (k' : ℝ) ≤ k := by exact_mod_cast this
-      linarith
-    have hδk : ((k : ℝ) + 1) * δ = c / 100 := by
-      rw [hδ]; field_simp
-    calc (k' : ℝ) * δ ≤ ((k : ℝ) + 1) * δ := mul_le_mul_of_nonneg_right this hδ0
-      _ = c / 100 := hδk
-  have hNlo' : (1 - E * c - c / 100) * X ≤ N := by
-    refine le_trans ?_ hNlo
-    exact mul_le_mul_of_nonneg_right (by push_cast at hk'δ ⊢; linarith) hX0
   -- `R`
   obtain ⟨hRlo, hRhi⟩ := factorial_ratio_bounds (m := m) hBk hkm
   rw [hmP] at hRlo hRhi
@@ -306,5 +279,80 @@ theorem classMean_Ycount_near (hm : m + 1 = Fintype.card F) (hFa : Fintype.card 
       _ ≤ (1 + (E + 1 / 20) * c) * T := mul_le_mul_of_nonneg_right hf2 hT0
   rw [abs_le]
   constructor <;> nlinarith
+
+/-- If the base is embedded (`φ₀`), the extensions of `φ₀` number
+`(1 ± e c ± c/100) d^e n^{k'}` (`card_ext_bounds` with `δ = c / (100 (k + 1))`). -/
+theorem extBounds_of_baseEmbedded (hn : 0 < n) {c : ℝ} (htyp : IsCHTypical G c 16) (hc0 : 0 ≤ c)
+    (hc1 : c ≤ 1 / 100) (hd0 : 0 < density G) (hdist : DistinctForms cst S)
+    (hdeg : IsDegenerateExt H (baseSet S) 16)
+    (hkn : 100 * ((Fintype.card κ : ℝ) + 1) ^ 2 ≤ c * density G ^ 16 * n)
+    (ρ : Perm (Fin m)) (hbase : BaseEmbedded G (piOf e ι ρ⁻¹) H cst (baseSet S)) :
+    ∃ φ₀ : κ → Fin n, (∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) ∧
+      (1 - newEdges H (baseSet S) * c - c / 100) * (density G ^ newEdges H (baseSet S) *
+        (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) ≤ (extSetR (adjR G H) S φ₀).card ∧
+      ((extSetR (adjR G H) S φ₀).card : ℝ) ≤ Real.exp (newEdges H (baseSet S) * c) *
+        (density G ^ newEdges H (baseSet S) * (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) := by
+  classical
+  obtain ⟨φ₀, hφ₀, hadj⟩ := hbase
+  set B := baseSet S with hB
+  set k := Fintype.card κ with hk
+  set k' := k - B.card with hk'
+  set E := newEdges H B with hE
+  set d := density G with hd
+  have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
+  have hinj : Set.InjOn φ₀ B := by
+    intro u hu v hv huv
+    have hu' : S u = ∅ := by simpa [hB, baseSet] using hu
+    have hv' : S v = ∅ := by simpa [hB, baseSet] using hv
+    have : cst u = cst v := by rw [← hφ₀ u hu, ← hφ₀ v hv, huv]
+    exact hdist (Prod.ext this (show S u = S v by rw [hu', hv']))
+  set δ : ℝ := c / (100 * ((k : ℝ) + 1)) with hδ
+  have hδ0 : 0 ≤ δ := by positivity
+  have hkδ : (k : ℝ) ≤ δ * d ^ 16 * n := by
+    rw [hδ, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
+    nlinarith
+  have hcδ : 16 * c + δ ≤ 1 := by
+    have : δ ≤ c := by
+      rw [hδ, div_le_iff₀ (by positivity)]; nlinarith
+    linarith
+  have hN := card_ext_bounds G H B φ₀ htyp hc0 hδ0 hd0 hkδ hcδ hinj hadj hdeg hn
+  have hext : extSet G H S φ₀ = univ.filter (fun φ : κ → Fin n => (∀ v ∈ B, φ v = φ₀ v) ∧
+      Function.Injective φ ∧ ∀ a b, H.Adj a b → G.Adj (φ a) (φ b)) := by
+    ext φ; simp only [extSet, extSetR, adjR, mem_filter, mem_univ, true_and, hB]
+  rw [← hext] at hN
+  obtain ⟨hNlo, hNhi⟩ := hN
+  have hk'δ : (k' : ℝ) * δ ≤ c / 100 := by
+    have : (k' : ℝ) ≤ k + 1 := by
+      have : k' ≤ k := Nat.sub_le _ _
+      have : (k' : ℝ) ≤ k := by exact_mod_cast this
+      linarith
+    have hδk : ((k : ℝ) + 1) * δ = c / 100 := by
+      rw [hδ]; field_simp
+    calc (k' : ℝ) * δ ≤ ((k : ℝ) + 1) * δ := mul_le_mul_of_nonneg_right this hδ0
+      _ = c / 100 := hδk
+  have hX0 : 0 ≤ d ^ E * (n : ℝ) ^ k' := by positivity
+  refine ⟨φ₀, hφ₀, ?_, hNhi⟩
+  refine le_trans ?_ hNlo
+  exact mul_le_mul_of_nonneg_right (by linarith) hX0
+
+set_option maxHeartbeats 1000000 in
+/-- **The conditional expectation of `Y`** is `(1 ± (e + 1/20) c) T`, for every `ρ` for which the
+base is embedded. -/
+theorem classMean_Ycount_near (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ a)
+    (hn : 0 < n) {c : ℝ} (htyp : IsCHTypical G c 16) (hc0 : 0 ≤ c) (hc1 : c ≤ 1 / 100)
+    (hd0 : 0 < density G) (hdist : DistinctForms cst S) (hdeg : IsDegenerateExt H (baseSet S) 16)
+    (hg : 1 ≤ g)
+    (hEc : (newEdges H (baseSet S) : ℝ) ^ 2 * c ≤ 1 / 100)
+    (hkn : 100 * ((Fintype.card κ : ℝ) + 1) ^ 2 ≤ c * density G ^ 16 * n)
+    (hkP : 1000 * ((Fintype.card κ : ℝ) + 1) ^ 2 ≤ c * 2 ^ a)
+    (ρ : Perm (Fin m)) (hbase : BaseEmbedded G (piOf e ι ρ⁻¹) H cst (baseSet S)) :
+    |classMean (basePos e cst (baseSet S)) (fun ρ' => (Ycount e ι G H cst S ρ' : ℝ)) ρ -
+        density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
+          (baseSet S).card) * ((2 : ℝ) ^ a) ^ g| ≤
+      (newEdges H (baseSet S) + 1 / 20) * c *
+        (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
+          (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) := by
+  exact classMean_YcountR_near e ι G H cst S (adjR G H) hm hFa hc0 hc1 hdist hg hEc hkP ρ
+    (extBounds_of_baseEmbedded e ι G H cst S hn htyp hc0 hc1 hd0 hdist hdeg hkn ρ hbase)
 
 end Keevash.Completion

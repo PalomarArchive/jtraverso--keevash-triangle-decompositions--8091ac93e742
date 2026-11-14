@@ -17,11 +17,11 @@ public import KeevashRAC.CT.BadExt
 (`card_bad_insert_le`):
 
 * `card_extGood_bounds`: `(1 - e c - k' δ) d^e n^{k'} ≤ #φ ≤ exp(e c) d^e n^{k'}`, provided
-  `|V(H)| + 2^{|V(H)|} η ≤ δ d^{16} n`.
+  `|V(H)| + 16 (|V(H)| + 1)^15 η ≤ δ d^{16} n`.
 
 This is `card_ext_bounds` with the counted embeddings restricted to `HG16` images: the upper bound
 only uses the goodness of the neighbourhood sets (which are subsets of the image), and in the lower
-bound every step loses at most `2^{|V(H)|} η` vertices (bad extensions of the subsets of the
+bound every step loses at most `16 (|V(H)| + 1)^15 η` vertices (bad extensions of the subsets of the
 image).
 -/
 
@@ -182,11 +182,11 @@ lemma card_partialExtG_insert {A : Finset κ} {a : κ} (ha : a ∉ A) (haB : a �
     · simp [Function.update_of_ne hva]
 
 /-- The vertices `x` with `X ∪ {x}` not `HG16`, for `X` `HG16`, are bad extensions of the subsets
-of `X` with at most `15` elements: there are at most `2^{|X|} η` of them. -/
+of `X` with at most `15` elements: there are at most `16 (|X| + 1)^15 η` of them. -/
 lemma card_not_HG16_le {η : ℝ} (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
       ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
     (hη : 0 ≤ η) {X : Finset (Fin n)} (hX : HG16 G c X) :
-    ((univ.filter fun x => ¬ HG16 G c (insert x X)).card : ℝ) ≤ 2 ^ X.card * η := by
+    ((univ.filter fun x => ¬ HG16 G c (insert x X)).card : ℝ) ≤ 16 * (X.card + 1) ^ 15 * η := by
   classical
   have hsub : univ.filter (fun x => ¬ HG16 G c (insert x X)) ⊆
       (X.powerset.filter fun T => T.card ≤ 15).biUnion
@@ -215,9 +215,26 @@ lemma card_not_HG16_le {η : ℝ} (hbad : ∀ T : Finset (Fin n), GoodSet G c T 
         refine sum_le_sum fun T hT => ?_
         simp only [mem_filter, mem_powerset] at hT
         exact hbad T (hX T hT.1 (by omega)) hT.2
-    _ ≤ ∑ _T ∈ X.powerset, η :=
-        sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => hη
-    _ = 2 ^ X.card * η := by rw [sum_const, card_powerset, nsmul_eq_mul]; push_cast; ring
+    _ = (X.powerset.filter (fun T => T.card ≤ 15)).card * η := by
+        rw [sum_const, nsmul_eq_mul]
+    _ ≤ 16 * (X.card + 1) ^ 15 * η := by
+        refine mul_le_mul_of_nonneg_right ?_ hη
+        have hfc : (X.powerset.filter fun T => T.card ≤ 15).card ≤ 16 * (X.card + 1) ^ 15 := by
+          calc (X.powerset.filter fun T => T.card ≤ 15).card
+              ≤ ((range 16).biUnion fun j => X.powersetCard j).card := card_le_card (by
+                intro T hT
+                simp only [mem_filter, mem_powerset] at hT
+                simp only [mem_biUnion, mem_range, mem_powersetCard]
+                exact ⟨T.card, by omega, hT.1, rfl⟩)
+            _ ≤ ∑ j ∈ range 16, (X.powersetCard j).card := card_biUnion_le
+            _ ≤ ∑ _j ∈ range 16, (X.card + 1) ^ 15 := sum_le_sum fun j hj => by
+                rw [card_powersetCard]
+                have hj' : j ≤ 15 := by simp only [mem_range] at hj; omega
+                calc X.card.choose j ≤ X.card ^ j := Nat.choose_le_pow _ _
+                  _ ≤ (X.card + 1) ^ j := Nat.pow_le_pow_left (by omega) _
+                  _ ≤ (X.card + 1) ^ 15 := Nat.pow_le_pow_right (by omega) hj'
+            _ = 16 * (X.card + 1) ^ 15 := by simp
+        exact_mod_cast hfc
 
 /-- Bounds on the number of good choices for the new vertex. -/
 lemma card_choicesG_bounds {δ η : ℝ} (hδ : 0 ≤ δ) (hη : 0 ≤ η)
@@ -226,7 +243,7 @@ lemma card_choicesG_bounds {δ η : ℝ} (hδ : 0 ≤ δ) (hη : 0 ≤ η)
     (hd0 : 0 < density G) {A : Finset κ} {a : κ} {φ : κ → Fin n} (hinj : Set.InjOn φ A)
     (hgood : HG16 G c (A.image φ))
     (ht : (A.filter (fun u => H.Adj u a)).card ≤ 16)
-    (hk : (Fintype.card κ : ℝ) + 2 ^ Fintype.card κ * η ≤ δ * density G ^ 16 * n) :
+    (hk : (Fintype.card κ : ℝ) + 16 * (Fintype.card κ + 1) ^ 15 * η ≤ δ * density G ^ 16 * n) :
     (1 - (A.filter (fun u => H.Adj u a)).card * c - δ) *
         (density G ^ (A.filter (fun u => H.Adj u a)).card * n) ≤
       (((commonNbhd G ((A.filter (fun u => H.Adj u a)).image φ) \ A.image φ).filter
@@ -252,9 +269,8 @@ lemma card_choicesG_bounds {δ η : ℝ} (hδ : 0 ≤ δ) (hη : 0 ≤ η)
     exact_mod_cast this.trans (card_le_univ A)
   -- the bad vertices
   have hbadX := card_not_HG16_le G c hbad hη hgood
-  have h2X : (2 : ℝ) ^ X.card * η ≤ 2 ^ Fintype.card κ * η := by
-    have : X.card ≤ Fintype.card κ := by exact_mod_cast hXA
-    gcongr; norm_num
+  have h2X : 16 * ((X.card : ℝ) + 1) ^ 15 * η ≤ 16 * (Fintype.card κ + 1) ^ 15 * η := by
+    gcongr
   have hsd : ((commonNbhd G T \ X).filter (fun x => HG16 G c (insert x X))).card + X.card +
       (univ.filter fun x => ¬ HG16 G c (insert x X)).card ≥ (commonNbhd G T).card := by
     have h1 : commonNbhd G T ⊆ ((commonNbhd G T \ X).filter (fun x => HG16 G c (insert x X))) ∪
@@ -268,7 +284,7 @@ lemma card_choicesG_bounds {δ η : ℝ} (hδ : 0 ≤ δ) (hη : 0 ≤ η)
     exact (card_le_card h1).trans ((card_union_le _ _).trans
       (Nat.add_le_add_right (card_union_le _ _) _))
   have hsd' : ((((commonNbhd G T \ X).filter (fun x => HG16 G c (insert x X))).card : ℕ) : ℝ) ≥
-      (commonNbhd G T).card - Fintype.card κ - 2 ^ Fintype.card κ * η := by
+      (commonNbhd G T).card - Fintype.card κ - 16 * (Fintype.card κ + 1) ^ 15 * η := by
     have : ((commonNbhd G T).card : ℝ) ≤
         ((commonNbhd G T \ X).filter (fun x => HG16 G c (insert x X))).card + X.card +
           (univ.filter fun x => ¬ HG16 G c (insert x X)).card := by exact_mod_cast hsd
@@ -291,7 +307,7 @@ theorem card_partialExtG_bounds {δ η : ℝ} (hc0 : 0 ≤ c) (hδ : 0 ≤ δ) (
     (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
       ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
     (hd0 : 0 < density G)
-    (hk : (Fintype.card κ : ℝ) + 2 ^ Fintype.card κ * η ≤ δ * density G ^ 16 * n)
+    (hk : (Fintype.card κ : ℝ) + 16 * (Fintype.card κ + 1) ^ 15 * η ≤ δ * density G ^ 16 * n)
     (hcδ : 16 * c + δ ≤ 1) (hinj : Set.InjOn φ₀ B)
     (hadj : ∀ a ∈ B, ∀ b ∈ B, H.Adj a b → G.Adj (φ₀ a) (φ₀ b)) (hB : HG16 G c (B.image φ₀))
     {r : κ → ℕ} (hr : Function.Injective r)
@@ -403,7 +419,7 @@ theorem card_extGood_bounds {δ η : ℝ} (hc0 : 0 ≤ c) (hδ : 0 ≤ δ) (hη 
     (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
       ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
     (hd0 : 0 < density G)
-    (hk : (Fintype.card κ : ℝ) + 2 ^ Fintype.card κ * η ≤ δ * density G ^ 16 * n)
+    (hk : (Fintype.card κ : ℝ) + 16 * (Fintype.card κ + 1) ^ 15 * η ≤ δ * density G ^ 16 * n)
     (hcδ : 16 * c + δ ≤ 1) (hinj : Set.InjOn φ₀ B)
     (hadj : ∀ a ∈ B, ∀ b ∈ B, H.Adj a b → G.Adj (φ₀ a) (φ₀ b)) (hB : HG16 G c (B.image φ₀))
     (hdeg : IsDegenerateExt H B 16) (hn : 0 < n) :

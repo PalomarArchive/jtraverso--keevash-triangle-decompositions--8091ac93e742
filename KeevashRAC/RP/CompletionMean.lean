@@ -50,16 +50,16 @@ lemma piOf_inv_eq_iff (ρ : Perm (Fin m)) (w : Fin n) (x : F) :
     rw [← hj]
     simp
 
-variable (G : SimpleGraph (Fin n)) (H : SimpleGraph κ)
+variable (R : (κ → Fin n) → Prop)
 
-/-- The values `u v` are the images under `π_ρ` of the vertices of a copy of `H` in `G`. -/
-def EvG (ρ : Perm (Fin m)) (u : κ → F) : Prop :=
-  ∃ φ : κ → Fin n, Function.Injective φ ∧ (∀ a b, H.Adj a b → G.Adj (φ a) (φ b)) ∧
-    ∀ v, piOf e ι ρ⁻¹ (φ v) = u v
+/-- The values `u v` are the images under `π_ρ` of an injective `φ` with `R φ` (for `EvG`,
+`R φ` says that `φ` maps `H` into `G`). -/
+def EvGR (ρ : Perm (Fin m)) (u : κ → F) : Prop :=
+  ∃ φ : κ → Fin n, Function.Injective φ ∧ R φ ∧ ∀ v, piOf e ι ρ⁻¹ (φ v) = u v
 
 /-- `EvG` only depends on `ρ` at the positions of the values `u v`. -/
-lemma EvG_congr {ρ ρ' : Perm (Fin m)} {u : κ → F}
-    (h : ∀ j, (∃ v, (e j : F) = u v) → ρ' j = ρ j) : EvG e ι G H ρ' u ↔ EvG e ι G H ρ u := by
+lemma EvGR_congr {ρ ρ' : Perm (Fin m)} {u : κ → F}
+    (h : ∀ j, (∃ v, (e j : F) = u v) → ρ' j = ρ j) : EvGR e ι R ρ' u ↔ EvGR e ι R ρ u := by
   have key : ∀ φ : κ → Fin n, (∀ v, piOf e ι ρ'⁻¹ (φ v) = u v) ↔
       ∀ v, piOf e ι ρ⁻¹ (φ v) = u v := by
     intro φ
@@ -68,28 +68,26 @@ lemma EvG_congr {ρ ρ' : Perm (Fin m)} {u : κ → F}
     constructor
     · rintro ⟨j, hj, hρ⟩; exact ⟨j, hj, by rw [← h j ⟨v, hj⟩]; exact hρ⟩
     · rintro ⟨j, hj, hρ⟩; exact ⟨j, hj, by rw [h j ⟨v, hj⟩]; exact hρ⟩
-  unfold EvG
+  unfold EvGR
   simp only [key]
 
 variable [Module (ZMod 2) F] [Fintype F] [DecidableEq F]
 variable (cst : κ → F) (S : κ → Finset (Fin g))
 
 /-- A degenerate `y` never yields a copy. -/
-lemma not_EvG_of_degenerate (ρ : Perm (Fin m)) {y : Fin g → F} (hy : IsDegenerate cst S y) :
-    ¬ EvG e ι G H ρ (fun v => linForm cst S v y) := by
+lemma not_EvGR_of_degenerate (ρ : Perm (Fin m)) {y : Fin g → F} (hy : IsDegenerate cst S y) :
+    ¬ EvGR e ι R ρ (fun v => linForm cst S v y) := by
   rintro ⟨φ, hφ, -, hval⟩
   rcases hy with ⟨v, hv⟩ | ⟨u, v, huv, he⟩
   · exact piOf_ne_zero e ι ρ⁻¹ (φ v) (by rw [hval v]; exact hv)
   · refine huv (hφ (piOf_injective e ι ρ⁻¹ ?_))
     rw [hval u, hval v]; exact he
 
-variable [DecidableRel G.Adj] [DecidableRel H.Adj]
-
 open Classical in
 /-- `Y(ρ)`: the number of `y ∈ F^g` whose values `L_v(y)` span a `π_ρ`-image of a copy of `H`
 in `G`. -/
-noncomputable def Ycount (ρ : Perm (Fin m)) : ℕ :=
-  (univ.filter fun y : Fin g → F => EvG e ι G H ρ (fun v => linForm cst S v y)).card
+noncomputable def YcountR (ρ : Perm (Fin m)) : ℕ :=
+  (univ.filter fun y : Fin g → F => EvGR e ι R ρ (fun v => linForm cst S v y)).card
 
 /-- The positions of the base values `c_v`, `v ∈ B`. -/
 def basePos (B : Finset κ) : Finset (Fin m) :=
@@ -97,9 +95,9 @@ def basePos (B : Finset κ) : Finset (Fin m) :=
 
 /-- **Lipschitz property.** Swapping two positions outside `basePos` changes `Y` by at most
 `2 |V(H)| |F|^{g-1}`. -/
-theorem Ycount_lipschitz (ρ : Perm (Fin m)) {i j : Fin m}
+theorem YcountR_lipschitz (ρ : Perm (Fin m)) {i j : Fin m}
     (hi : i ∉ basePos e cst (baseSet S)) (hj : j ∉ basePos e cst (baseSet S)) :
-    |(Ycount e ι G H cst S (ρ * swap i j) : ℝ) - Ycount e ι G H cst S ρ| ≤
+    |(YcountR e ι R cst S (ρ * swap i j) : ℝ) - YcountR e ι R cst S ρ| ≤
       2 * Fintype.card κ * Fintype.card F ^ (g - 1) := by
   classical
   set Bad : Finset (Fin g → F) := (univ.filter (fun v => v ∉ baseSet S)).biUnion
@@ -119,10 +117,10 @@ theorem Ycount_lipschitz (ρ : Perm (Fin m)) {i j : Fin m}
       _ ≤ ∑ _v : κ, 2 * Fintype.card F ^ (g - 1) := sum_le_sum_of_subset (subset_univ _)
       _ = 2 * Fintype.card κ * Fintype.card F ^ (g - 1) := by
           simp only [sum_const, card_univ, smul_eq_mul]; ring
-  have hsame : ∀ y, y ∉ Bad → (EvG e ι G H (ρ * swap i j) (fun v => linForm cst S v y) ↔
-      EvG e ι G H ρ (fun v => linForm cst S v y)) := by
+  have hsame : ∀ y, y ∉ Bad → (EvGR e ι R (ρ * swap i j) (fun v => linForm cst S v y) ↔
+      EvGR e ι R ρ (fun v => linForm cst S v y)) := by
     intro y hy
-    apply EvG_congr
+    apply EvGR_congr
     rintro j' ⟨v, hv⟩
     have hj'i : j' ≠ i := by
       rintro rfl
@@ -141,7 +139,7 @@ theorem Ycount_lipschitz (ρ : Perm (Fin m)) {i j : Fin m}
         exact ⟨v, hvB, by rw [hv]; simp [linForm, this]⟩
       · exact hy (mem_biUnion.2 ⟨v, by simpa using hvB, by simp [hv]⟩)
     simp [swap_apply_of_ne_of_ne hj'i hj'j]
-  unfold Ycount
+  unfold YcountR
   have hk : (2 * Fintype.card κ * Fintype.card F ^ (g - 1) : ℝ) =
       ((2 * Fintype.card κ * Fintype.card F ^ (g - 1) : ℕ) : ℝ) := by push_cast; ring
   rw [hk]
@@ -155,10 +153,11 @@ theorem Ycount_lipschitz (ρ : Perm (Fin m)) {i j : Fin m}
     by_contra hyB
     exact hy.2 ((hsame y hyB).2 hy.1)
 
-/-- The extensions of `φ₀` to embeddings of `H` in `G`. -/
-noncomputable def extSet (φ₀ : κ → Fin n) : Finset (κ → Fin n) :=
+open Classical in
+/-- The injective extensions `φ` of `φ₀` with `R φ`. -/
+noncomputable def extSetR (φ₀ : κ → Fin n) : Finset (κ → Fin n) :=
   univ.filter (fun φ : κ → Fin n => (∀ v ∈ baseSet S, φ v = φ₀ v) ∧ Function.Injective φ ∧
-    ∀ a b, H.Adj a b → G.Adj (φ a) (φ b))
+    R φ)
 
 open Classical in
 /-- The nondegenerate `y`. -/
@@ -167,12 +166,12 @@ noncomputable def nondegSet : Finset (Fin g → F) := univ.filter (fun y => ¬ I
 open Classical in
 /-- For a nondegenerate `y` and `ρ` whose base positions are given by `φ₀`, exactly
 `#ext · (m - |V(H)|)!` permutations of the class of `ρ` realise `y`. -/
-theorem card_class_EvG (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
+theorem card_class_EvGR (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
     (hφ₀ : ∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) {y : Fin g → F}
     (hy : ¬ IsDegenerate cst S y) :
     ((permClass (basePos e cst (baseSet S)) ρ).filter
-        (fun ρ' => EvG e ι G H ρ' (fun v => linForm cst S v y))).card =
-      (extSet G H S φ₀).card * (m - Fintype.card κ).factorial := by
+        (fun ρ' => EvGR e ι R ρ' (fun v => linForm cst S v y))).card =
+      (extSetR R S φ₀).card * (m - Fintype.card κ).factorial := by
   classical
   set u : κ → F := fun v => linForm cst S v y with hu
   have hu0 : ∀ v, u v ≠ 0 := fun v h => hy (Or.inl ⟨v, h⟩)
@@ -202,11 +201,11 @@ theorem card_class_EvG (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
     exact ⟨v, hv, hpe v j (by rw [← hjv, hbase v hv])⟩
   -- decomposition according to the realising copy `φ`
   have hdecomp : (permClass (basePos e cst (baseSet S)) ρ).filter
-      (fun ρ' => EvG e ι G H ρ' u) =
-      (extSet G H S φ₀).biUnion (fun φ => univ.filter (fun ρ' : Perm (Fin m) =>
+      (fun ρ' => EvGR e ι R ρ' u) =
+      (extSetR R S φ₀).biUnion (fun φ => univ.filter (fun ρ' : Perm (Fin m) =>
         ∀ v, ρ' (p v) = ι (φ v))) := by
     ext ρ'
-    simp only [mem_filter, mem_biUnion, mem_univ, true_and, extSet, mem_permClass]
+    simp only [mem_filter, mem_biUnion, mem_univ, true_and, extSetR, mem_permClass]
     constructor
     · rintro ⟨hcl, φ, hφinj, hφadj, hφval⟩
       have hval : ∀ v, ρ' (p v) = ι (φ v) := by
@@ -227,7 +226,7 @@ theorem card_class_EvG (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
   rw [hdecomp, card_biUnion]
   · rw [← smul_eq_mul, ← sum_const]
     refine sum_congr rfl fun φ hφ => ?_
-    simp only [extSet, mem_filter, mem_univ, true_and] at hφ
+    simp only [extSetR, mem_filter, mem_univ, true_and] at hφ
     have := card_perm_prescribed ⟨p, hpinj⟩ ⟨fun v => ι (φ v), ι.injective.comp hφ.2.1⟩
     rw [Fintype.card_fin] at this
     exact this
@@ -239,32 +238,72 @@ theorem card_class_EvG (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
 
 /-- **Conditional expectation of `Y`.** Summing `Y` over the class of `ρ` (permutations agreeing
 with `ρ` on the base positions) gives `#nondeg · #ext · (m - |V(H)|)!`. -/
-theorem sum_class_Ycount (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
+theorem sum_class_YcountR (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
     (hφ₀ : ∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) :
-    ∑ ρ' ∈ permClass (basePos e cst (baseSet S)) ρ, Ycount e ι G H cst S ρ' =
-      (nondegSet cst S).card * (extSet G H S φ₀).card * (m - Fintype.card κ).factorial := by
+    ∑ ρ' ∈ permClass (basePos e cst (baseSet S)) ρ, YcountR e ι R cst S ρ' =
+      (nondegSet cst S).card * (extSetR R S φ₀).card * (m - Fintype.card κ).factorial := by
   classical
-  unfold Ycount
+  unfold YcountR
   simp only [card_eq_sum_ones, sum_filter]
   rw [sum_comm]
   rw [← sum_filter_add_sum_filter_not univ (fun y => ¬ IsDegenerate cst S y)]
   have h0 : ∑ y ∈ univ.filter (fun y => ¬ ¬ IsDegenerate cst S y),
       ∑ ρ' ∈ permClass (basePos e cst (baseSet S)) ρ,
-        (if EvG e ι G H ρ' (fun v => linForm cst S v y) then 1 else 0) = 0 := by
+        (if EvGR e ι R ρ' (fun v => linForm cst S v y) then 1 else 0) = 0 := by
     refine sum_eq_zero fun y hy => sum_eq_zero fun ρ' _ => ?_
     simp only [mem_filter, not_not, mem_univ, true_and] at hy
-    rw [if_neg (not_EvG_of_degenerate e ι G H cst S ρ' hy)]
+    rw [if_neg (not_EvGR_of_degenerate e ι R cst S ρ' hy)]
   rw [h0, add_zero]
   have h1 : ∀ y ∈ univ.filter (fun y => ¬ IsDegenerate cst S y),
       ∑ ρ' ∈ permClass (basePos e cst (baseSet S)) ρ,
-        (if EvG e ι G H ρ' (fun v => linForm cst S v y) then 1 else 0) =
-      (extSet G H S φ₀).card * (m - Fintype.card κ).factorial := by
+        (if EvGR e ι R ρ' (fun v => linForm cst S v y) then 1 else 0) =
+      (extSetR R S φ₀).card * (m - Fintype.card κ).factorial := by
     intro y hy
     simp only [mem_filter, mem_univ, true_and] at hy
     rw [← sum_filter, ← card_eq_sum_ones]
-    exact card_class_EvG e ι G H cst S ρ φ₀ hφ₀ hy
+    exact card_class_EvGR e ι R cst S ρ φ₀ hφ₀ hy
   rw [sum_congr rfl h1, sum_const, smul_eq_mul, nondegSet]
   simp only [← card_eq_sum_ones, mul_assoc]
+
+
+/-! ### The case `R φ = (φ maps H into G)` -/
+
+section Adj
+
+/-- `φ` maps the edges of `H` to edges of `G`. -/
+abbrev adjR (G : SimpleGraph (Fin n)) (H : SimpleGraph κ) (φ : κ → Fin n) : Prop :=
+  ∀ a b, H.Adj a b → G.Adj (φ a) (φ b)
+
+/-- The values `u v` are the images under `π_ρ` of the vertices of a copy of `H` in `G`. -/
+abbrev EvG (G : SimpleGraph (Fin n)) (H : SimpleGraph κ) (ρ : Perm (Fin m)) (u : κ → F) : Prop :=
+  EvGR e ι (adjR G H) ρ u
+
+/-- `Y(ρ)`: the number of `y ∈ F^g` whose values `L_v(y)` span a `π_ρ`-image of a copy of `H`
+in `G`. -/
+noncomputable abbrev Ycount (G : SimpleGraph (Fin n)) (H : SimpleGraph κ) (cst : κ → F)
+    (S : κ → Finset (Fin g)) (ρ : Perm (Fin m)) : ℕ :=
+  YcountR e ι (adjR G H) cst S ρ
+
+/-- The extensions of `φ₀` to embeddings of `H` in `G`. -/
+noncomputable abbrev extSet (G : SimpleGraph (Fin n)) (H : SimpleGraph κ)
+    (S : κ → Finset (Fin g)) (φ₀ : κ → Fin n) : Finset (κ → Fin n) :=
+  extSetR (adjR G H) S φ₀
+
+theorem Ycount_lipschitz (G : SimpleGraph (Fin n)) (H : SimpleGraph κ) (cst : κ → F)
+    (S : κ → Finset (Fin g)) (ρ : Perm (Fin m)) {i j : Fin m}
+    (hi : i ∉ basePos e cst (baseSet S)) (hj : j ∉ basePos e cst (baseSet S)) :
+    |(Ycount e ι G H cst S (ρ * swap i j) : ℝ) - Ycount e ι G H cst S ρ| ≤
+      2 * Fintype.card κ * Fintype.card F ^ (g - 1) :=
+  YcountR_lipschitz e ι (adjR G H) cst S ρ hi hj
+
+theorem sum_class_Ycount (G : SimpleGraph (Fin n)) (H : SimpleGraph κ) (cst : κ → F)
+    (S : κ → Finset (Fin g)) (ρ : Perm (Fin m)) (φ₀ : κ → Fin n)
+    (hφ₀ : ∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) :
+    ∑ ρ' ∈ permClass (basePos e cst (baseSet S)) ρ, Ycount e ι G H cst S ρ' =
+      (nondegSet cst S).card * (extSet G H S φ₀).card * (m - Fintype.card κ).factorial :=
+  sum_class_YcountR e ι (adjR G H) cst S ρ φ₀ hφ₀
+
+end Adj
 
 end Model
 
