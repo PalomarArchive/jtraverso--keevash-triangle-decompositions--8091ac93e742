@@ -1,0 +1,35 @@
+name = "keevash_triangle"
+version = "0.1.0"
+defaultTargets = ["KeevashRAC", "KeevashTriChallenge", "KeevashTriSolution"]
+requiresModuleSystem = true
+
+[leanOptions]
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.35.0-rc3"
+
+[[require]]
+name = "counting_sts"
+git = "https://github.com/jtraverso/counting-steiner-triple-systems"
+rev = "52fda83038df7442c576e17edffba591db703cb8"
+
+[[require]]
+name = "egj_pseudorandom"
+git = "https://github.com/jtraverso/pseudorandom-hypergraph-matchings"
+rev = "3957f3c0dbc34fd310cb5fecf7941fddc9ef6c8f"
+
+[[lean_lib]]
+name = "KeevashRAC"
+globs = ["KeevashRAC.+"]
+
+[[lean_lib]]
+name = "KeevashTriChallenge"
+roots = ["KeevashTriChallenge"]
+
+[[lean_lib]]
+name = "KeevashTriSolution"
+roots = ["KeevashTriSolution"]

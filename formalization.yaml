@@ -1,0 +1,139 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Keevash, Counting designs, Theorem 2.1: triangle decompositions of (c,16)-typical graphs"
+  description: >-
+    A Lean 4 / Mathlib formalization of Theorem 2.1 of P. Keevash, "Counting designs"
+    (arXiv:1504.02909), for (c,16)-typical graphs: there are c₀ > 0 and n₀ such that every graph
+    G on n ≥ n₀ vertices with all degrees even and 3 | e(G) that is (c,16)-typical, with density
+    d(G) > n^(-10^-7) and c ≤ c₀·d(G)^(10^6), has a triangle decomposition
+    (KeevashTri.theorem_2_1). (c,h)-typical means |⋂_{x∈S} G(x)| = (1 ± |S|c)·d(G)^|S|·n for every
+    vertex set S with |S| ≤ h; the paper's theorem assumes only c-typicality (h = 2, with the
+    paper's tolerance), so the hypothesis here is stronger, and the paper's c-typical version is
+    not covered. The density and typicality thresholds are the paper's (n^(-10^-7) and
+    c₀·d^(10^6)); c₀ and n₀ are not explicit. The proof follows the paper's strategy (random
+    algebraic template over F₂^a, Nibble, Cover, Hole, Completion), with every random greedy
+    algorithm of the Completion replaced by a deterministic potential (pessimistic-estimator)
+    argument. Earlier registered entries are imported as lake dependencies: the hypergraph
+    matching nibble of Ehard–Glock–Joos (PALOMAR-2026-10-17-000004) and the Steiner triple
+    system material of PALOMAR-2026-10-22-000017 v2. Mathlib does not contain this result.
+  authors:
+    - "Juan Pablo Traverso Gianini"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Juan Pablo Traverso Gianini"
+
+classification:
+  arxiv: ["math.CO"]
+  msc2020: ["05C70", "05B07", "05C80"]
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "Counting designs"
+    authors:
+      - "Peter Keevash"
+    id: "arXiv:1504.02909"
+    type: "paper"
+    location: "arXiv:1504.02909v1; J. Eur. Math. Soc. 20 (2018), 903–927: Theorem 2.1, Sections 2–4 (Setup 2.2–2.3, Lemmas 2.4–2.10, 3.1–3.2, 4.1–4.3)"
+    relationship: "formalizes"
+    note: >-
+      Theorem 2.1 is formalized under (c,16)-typicality instead of c-typicality (the c-typical
+      modification of Section 5, with good and bad sets, is not formalized). Errata found and
+      repaired: in Phase I of the Completion the associated octahedra of the far triangles
+      z1z2z3 and z1z2c share the vertex z1+z2 and two edges outside O_f, so "associated
+      octahedra share edges only in O_f" fails; only the far triangles that end with negative
+      sign need to be octahedral (same in Phase II). For G \ G* the paper's "50c-typical" needs
+      d(G*) ≤ 0.34 d(G); 120c works under d(G*) ≤ 0.51 d(G). The Nibble used here requires
+      b > n^(-1/1000) (paper: n^(-0.1)); the parameters are enlarged accordingly
+      (c' = max(c, n^(-1/10)), b = max(120c', 2n^(-1/1000))) without changing the final
+      thresholds. The formalization is by a different author; the article's author was not
+      involved.
+    license: "all rights reserved"
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "PALOMAR-2026-10-17-000004 v1 (jtraverso/pseudorandom-hypergraph-matchings @ 3957f3c)"
+    relationship: "builds-on"
+    note: "Pinned dependency (PseudorandomLib): Freedman's inequality, asymptotics and the Ehard–Glock–Joos matching theorem used in the Nibble."
+  - id: "PALOMAR-2026-10-22-000017 v2 (jtraverso/counting-steiner-triple-systems @ 52fda83)"
+    relationship: "builds-on"
+    note: "Pinned dependency (RequestProject): definitions and the Linial–Luria material reused in the triangle-hypergraph setup."
+
+status:
+  scope: >-
+    Theorem 2.1 of Keevash's "Counting designs" for (c,16)-typical tridivisible graphs with the
+    paper's density and typicality thresholds.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "autonomous"
+      models: ["Aristotle (Harmonic)"]
+      framework: "Aristotle CLI"
+      tool_setup: >-
+        Produced proofs of the probabilistic lemmas (Aristotle projects 090cd9f3, 1439035e,
+        e89ff774: Nibble, Lemma 2.6 on S_n, domination, template typicality, Cover, Lemmas 3.1–3.2,
+        Lemmas 4.1–4.2, removal process) from formal statements and proof plans; the returns were
+        audited and merged.
+      cost:
+        wall_time: "not tracked"
+        spend_usd: "not tracked"
+        hardware: "API-only"
+      prompting_notes: "Formal statements and proof plans supplied, following the paper."
+    - method: "agent"
+      models: ["Claude Opus 5.5"]
+      framework: "Claude Code (Anthropic)"
+      tool_setup: >-
+        Statement design and review against the paper, merging of the Aristotle returns, the
+        Completion (Phases I/II and shuffles, deterministic), the parameter choice and the
+        assembly of Theorem 2.1 (KeevashRAC/*.lean), and the Palomar packaging, checked with
+        lake build against the pinned dependencies, #print axioms and a comparison of the
+        elaborated Challenge and Solution statements (pp.all) (Lean v4.35.0-rc3, Mathlib
+        c55e6e786f49471c72fbddbec5415808896aec1e).
+      cost:
+        wall_time: "a few days"
+        spend_usd: "subscription-based"
+        hardware: "local machine"
+      prompting_notes: "Natural-language instructions in Spanish, directed by the author."
+  spend_usd: "subscription-based"
+  notes: >-
+    The result was chosen by the human author; the Lean proofs are AI-generated and mechanically
+    verified: no sorry, axioms limited to propext, Classical.choice and Quot.sound, identical
+    elaborated statements in the Challenge and the Solution.
+
+fidelity:
+  divergences: >-
+    Hypothesis (c,16)-typical instead of c-typical (stronger: it bounds common neighbourhoods
+    of up to 16 vertices, with tolerance |S|·c). "Sufficiently large n" is made explicit as
+    n ≥ n₀, and c < c₀d^(10^6) is stated as c ≤ c₀d^(10^6). Vertices are Fin n; tridivisible is
+    "every degree even and 3 | e(G)"; the density is e(G)/C(n,2); a triangle decomposition is a
+    family D of 3-cliques of G such that every pair {u,v} of distinct vertices lies in exactly
+    one member of D if uv is an edge and in none otherwise.
+    The library modules KeevashRAC/RP/Main.lean and LowerBound.lean (imported for shared
+    definitions) also state the lower bound of the paper's Theorem 1.1 conditional on an explicit
+    hypothesis (RemovalHypothesis); that conditional statement is not claimed by this entry.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Claude Opus 5.5 (AI agent in Claude Code, acting for the author)"
+  notes: >-
+    Agent review by Claude Opus 5.5, separate from the mechanical verification. Besides the
+    errata listed under sources (Phase I/II octahedrality, 120c instead of 50c, Nibble
+    threshold), the random greedy algorithms of Lemma 4.3 and of the shuffle stage are replaced
+    by a deterministic exponential-potential argument, which gives the same load bounds up to
+    constant factors absorbed by the parameters. No independent human review has been
+    performed.
+
+alignment:
+  namespace: "KeevashTri"
+  statements:
+    - {source: "Theorem 2.1 ((c,16)-typical graphs)", lean: "KeevashTri.theorem_2_1", module: "KeevashTriChallenge", status: "proved"}
+
+acknowledgements: >-
+  Mathlib and the Lean community.
