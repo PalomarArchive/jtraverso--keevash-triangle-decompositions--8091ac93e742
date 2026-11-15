@@ -98,4 +98,362 @@ theorem level_geG (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε ≤ 
   have hE' : (E.card : ℝ) ≤ density Gs ^ s * n / 16 := hE.trans (by gcongr)
   nlinarith
 
+
+/-! ### Exclusions in Phase I -/
+
+/-- The partner condition of `QG` for coordinate `j` of a Phase I configuration on `a = tri kk`
+with value `x`. -/
+def PartnerOK (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ)
+    (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)) (s : St n t) (kk : Fin t) (j : Fin 3)
+    (a : Fin 3 → Fin n) (x : Fin n) : Prop :=
+  ∀ (i : Fin r) (w : Cfg n),
+    ((pr i).1 = (kk, j) → s.top (pr i).2.1 = some w →
+      GoodRel G c (insert (w (pr i).2.2) (oppEdge a j))
+        (insert x (insert (w (pr i).2.2) (oppEdge a j)))) ∧
+    ((pr i).2 = (kk, j) → s.top (pr i).1.1 = some w →
+      GoodRel G c (insert (w (pr i).1.2) (oppEdge a j))
+        (insert x (insert (w (pr i).1.2) (oppEdge a j))))
+
+theorem card_oppEdge_le (a : Fin 3 → Fin n) (j : Fin 3) : (oppEdge a j).card ≤ 2 := by
+  unfold oppEdge; exact card_insert_le _ _ |>.trans (by simp)
+
+open Classical in
+/-- At most `32 · 4^15 η` values violate the partner condition (each shallow triangle is paired at
+most once on each side). -/
+theorem card_not_partnerOK_le {η : ℝ}
+    (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η) (hη : 0 ≤ η)
+    (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)) (hinjp : Function.Injective fun i => (pr i).1)
+    (hinjn : Function.Injective fun i => (pr i).2) (s : St n t) (kk : Fin t) (j : Fin 3)
+    (a : Fin 3 → Fin n) :
+    ((univ.filter fun x => ¬ PartnerOK G c pr s kk j a x).card : ℝ) ≤ 32 * 4 ^ 15 * η := by
+  classical
+  -- one-element bounds
+  have hone : ∀ X : Finset (Fin n), X.card ≤ 3 →
+      ((univ.filter fun x => ¬ GoodRel G c X (insert x X)).card : ℝ) ≤ 16 * 4 ^ 15 * η := by
+    intro X hX
+    have h := card_not_GoodRel_le G c hbad hη (subset_refl X) (goodRel_self G c X)
+    have hX' : ((X.card : ℝ) + 1) ^ 15 ≤ 4 ^ 15 := by
+      have : (X.card : ℝ) ≤ 3 := by exact_mod_cast hX
+      gcongr; linarith
+    calc _ ≤ 16 * ((X.card : ℝ) + 1) ^ 15 * η := h
+      _ ≤ 16 * 4 ^ 15 * η := by gcongr
+  set I1 := univ.filter fun i : Fin r => (pr i).1 = (kk, j)
+  set I2 := univ.filter fun i : Fin r => (pr i).2 = (kk, j)
+  have hI1 : I1.card ≤ 1 := card_le_one.2 fun i hi i' hi' => hinjp (by
+    simp only [I1, mem_filter, mem_univ, true_and] at hi hi'; simp only; rw [hi, hi'])
+  have hI2 : I2.card ≤ 1 := card_le_one.2 fun i hi i' hi' => hinjn (by
+    simp only [I2, mem_filter, mem_univ, true_and] at hi hi'; simp only; rw [hi, hi'])
+  set U1 := I1.biUnion fun i => (s.top (pr i).2.1).toFinset.biUnion fun w =>
+    univ.filter fun x => ¬ GoodRel G c (insert (w (pr i).2.2) (oppEdge a j))
+      (insert x (insert (w (pr i).2.2) (oppEdge a j)))
+  set U2 := I2.biUnion fun i => (s.top (pr i).1.1).toFinset.biUnion fun w =>
+    univ.filter fun x => ¬ GoodRel G c (insert (w (pr i).1.2) (oppEdge a j))
+      (insert x (insert (w (pr i).1.2) (oppEdge a j)))
+  have hsub : univ.filter (fun x => ¬ PartnerOK G c pr s kk j a x) ⊆ U1 ∪ U2 := by
+    intro x hx
+    have hx' : ¬ PartnerOK G c pr s kk j a x := (mem_filter.1 hx).2
+    by_contra hnot
+    apply hx'
+    intro i w
+    constructor
+    · intro h1 h2
+      by_contra h3
+      exact hnot (mem_union_left _ (mem_biUnion.2 ⟨i, by simp [I1, h1],
+        mem_biUnion.2 ⟨w, by simp [h2], by simpa using h3⟩⟩))
+    · intro h1 h2
+      by_contra h3
+      exact hnot (mem_union_right _ (mem_biUnion.2 ⟨i, by simp [I2, h1],
+        mem_biUnion.2 ⟨w, by simp [h2], by simpa using h3⟩⟩))
+  have hU : ∀ (I : Finset (Fin r)) (hI : I.card ≤ 1) (o : Fin r → Option (Cfg n))
+      (X : Fin r → Cfg n → Finset (Fin n)), (∀ i w, (X i w).card ≤ 3) →
+      ((I.biUnion fun i => (o i).toFinset.biUnion fun w =>
+        univ.filter fun x => ¬ GoodRel G c (X i w) (insert x (X i w))).card : ℝ) ≤
+        16 * 4 ^ 15 * η := by
+    intro I hI o X hX
+    calc ((I.biUnion fun i => (o i).toFinset.biUnion fun w =>
+          univ.filter fun x => ¬ GoodRel G c (X i w) (insert x (X i w))).card : ℝ)
+        ≤ ∑ i ∈ I, (((o i).toFinset.biUnion fun w =>
+            univ.filter fun x => ¬ GoodRel G c (X i w) (insert x (X i w))).card : ℝ) := by
+          exact_mod_cast card_biUnion_le
+      _ ≤ ∑ _i ∈ I, 16 * 4 ^ 15 * η := by
+          refine sum_le_sum fun i _ => ?_
+          cases h : o i with
+          | none => simp; positivity
+          | some w =>
+            simp only [Option.toFinset_some, singleton_biUnion]
+            exact hone _ (hX i w)
+      _ ≤ 16 * 4 ^ 15 * η := by
+          rw [sum_const, nsmul_eq_mul]
+          have : (I.card : ℝ) ≤ 1 := by exact_mod_cast hI
+          have h0 : 0 ≤ 16 * 4 ^ 15 * η := by positivity
+          nlinarith
+  have hc : ∀ (w : Cfg n) (v : Fin 3), (insert (w v) (oppEdge a j)).card ≤ 3 := fun w v =>
+    (card_insert_le _ _).trans (by have := card_oppEdge_le a j; omega)
+  have h1 := hU I1 hI1 (fun i => s.top (pr i).2.1)
+    (fun i w => insert (w (pr i).2.2) (oppEdge a j)) (fun i w => hc w _)
+  have h2 := hU I2 hI2 (fun i => s.top (pr i).1.1)
+    (fun i w => insert (w (pr i).1.2) (oppEdge a j)) (fun i w => hc w _)
+  calc ((univ.filter fun x => ¬ PartnerOK G c pr s kk j a x).card : ℝ)
+      ≤ ((U1 ∪ U2).card : ℝ) := by exact_mod_cast card_le_card hsub
+    _ ≤ (U1.card : ℝ) + U2.card := by exact_mod_cast card_union_le _ _
+    _ ≤ 32 * 4 ^ 15 * η := by linarith
+
+
+/-! ### Phase I count -/
+
+open Classical in
+/-- The excluded values for coordinate `j` of a Phase I configuration on `a = tri kk`, given the
+current vertex set `X ⊇ triSet a`. -/
+noncomputable def exclI (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ)
+    (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)) (s : St n t) (kk : Fin t)
+    (a : Fin 3 → Fin n) (X : Finset (Fin n)) (j : Fin 3) : Finset (Fin n) :=
+  univ.filter fun x => ¬ GoodRel G c (triSet a) (insert x X) ∨ ¬ PartnerOK G c pr s kk j a x
+
+theorem card_triSet_le (a : Fin 3 → Fin n) : (triSet a).card ≤ 3 := by
+  unfold triSet
+  exact (card_insert_le _ _).trans (by have := card_insert_le (a 1) {a 2}; simp at this ⊢; omega)
+
+theorem card_exclI_le {η : ℝ}
+    (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η) (hη : 0 ≤ η)
+    (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)) (hinjp : Function.Injective fun i => (pr i).1)
+    (hinjn : Function.Injective fun i => (pr i).2) (s : St n t) (kk : Fin t) (a : Fin 3 → Fin n)
+    {X : Finset (Fin n)} (hX0 : triSet a ⊆ X) (hX : GoodRel G c (triSet a) X) (hXc : X.card ≤ 5)
+    (j : Fin 3) :
+    ((exclI G c pr s kk a X j).card : ℝ) ≤ 16 * 6 ^ 15 * η + 32 * 4 ^ 15 * η := by
+  classical
+  have h1 := card_not_GoodRel_le G c hbad hη hX0 hX
+  have h2 := card_not_partnerOK_le hbad hη pr hinjp hinjn s kk j a
+  have hsub : exclI G c pr s kk a X j ⊆ (univ.filter fun x => ¬ GoodRel G c (triSet a) (insert x X)) ∪
+      (univ.filter fun x => ¬ PartnerOK G c pr s kk j a x) := by
+    intro x hx
+    simp only [exclI, mem_filter, mem_univ, true_and] at hx
+    rcases hx with h | h
+    · exact mem_union_left _ (by simpa using h)
+    · exact mem_union_right _ (by simpa using h)
+  have hXc' : ((X.card : ℝ) + 1) ^ 15 ≤ 6 ^ 15 := by
+    have : (X.card : ℝ) ≤ 5 := by exact_mod_cast hXc
+    gcongr; linarith
+  calc ((exclI G c pr s kk a X j).card : ℝ)
+      ≤ (((univ.filter fun x => ¬ GoodRel G c (triSet a) (insert x X)) ∪
+          (univ.filter fun x => ¬ PartnerOK G c pr s kk j a x)).card : ℝ) := by
+        exact_mod_cast card_le_card hsub
+    _ ≤ ((univ.filter fun x => ¬ GoodRel G c (triSet a) (insert x X)).card : ℝ) +
+          (univ.filter fun x => ¬ PartnerOK G c pr s kk j a x).card := by
+        exact_mod_cast card_union_le _ _
+    _ ≤ 16 * ((X.card : ℝ) + 1) ^ 15 * η + 32 * 4 ^ 15 * η := add_le_add h1 h2
+    _ ≤ 16 * 6 ^ 15 * η + 32 * 4 ^ 15 * η := by gcongr
+
+theorem mem_exclI_not {pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)} {s : St n t} {kk : Fin t}
+    {a : Fin 3 → Fin n} {X : Finset (Fin n)} {j : Fin 3} {x : Fin n}
+    (h : x ∉ exclI G c pr s kk a X j) :
+    GoodRel G c (triSet a) (insert x X) ∧ PartnerOK G c pr s kk j a x := by
+  classical
+  simp only [exclI, mem_filter, mem_univ, true_and, not_or, not_not] at h
+  exact h
+
+/-- A set meeting `triSet a` in at most two vertices inside a set good relative to `triSet a`
+is good. -/
+theorem goodSet_of_goodRel {a : Fin 3 → Fin n} {X S : Finset (Fin n)}
+    (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G c S) (hX : GoodRel G c (triSet a) X)
+    (hSX : S ⊆ X) (hS : S.card ≤ 16) (hSa : (S ∩ triSet a).card ≤ 2) : GoodSet G c S :=
+  hX S hSX hS (hpair _ hSa)
+
+open Classical in
+/-- **Lemma 2.10, Phase I case, good configurations.** -/
+theorem card_good1G_ge (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε ≤ 1 / 32)
+    (hδ : 16 ≤ density Gs ^ 4 * n)
+    (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G c S) {η : ℝ} (hη : 0 ≤ η)
+    (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
+    (hηδ : 16 * 6 ^ 15 * η + 32 * 4 ^ 15 * η ≤ density Gs ^ 4 * n / 16)
+    (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+    (hinjp : Function.Injective fun i => (pr i).1) (hinjn : Function.Injective fun i => (pr i).2)
+    (s : St n t) (k : Fin (t + r)) (hk : (k : ℕ) < t) (ha : Function.Injective (tri ⟨k, hk⟩)) :
+    27 / 64 * density Gs ^ 9 * n ^ 3 ≤
+      (((good1 Gs (tri ⟨k, hk⟩)).filter (fun y => QG G c tri pr k s y)).card : ℝ) := by
+  classical
+  set δ := density Gs with hδdef
+  have hδ0 : 0 ≤ δ := dens_nonneg Gs
+  set kk : Fin t := ⟨k, hk⟩ with hkk
+  set a := tri kk with hadef
+  set X0 := triSet a with hX0
+  have a01 : a 0 ≠ a 1 := ha.ne (by decide)
+  have a02 : a 0 ≠ a 2 := ha.ne (by decide)
+  have a12 : a 1 ≠ a 2 := ha.ne (by decide)
+  have hmemX0 : ∀ v, v ∈ X0 ↔ v = a 0 ∨ v = a 1 ∨ v = a 2 := fun v => by simp [hX0, triSet]
+  set E := exclI G c pr s kk a with hEdef
+  set A0 := ((pairNbhd G Gs {a 1, a 2} {a 1, a 2}).erase (a 0)) \ E X0 0 with hA0
+  set A1 := fun y0 : Fin n =>
+    ((pairNbhd G Gs {a 0, a 2, y0} {a 0, a 2, y0}).erase (a 1)) \ E (insert y0 X0) 1 with hA1
+  set A2 := fun y0 y1 : Fin n =>
+    ((pairNbhd G Gs {a 0, a 1, y0, y1} {a 0, a 1, y0, y1}).erase (a 2)) \
+      E (insert y1 (insert y0 X0)) 2 with hA2
+  have m0 : ∀ y0 ∈ A0, y0 ≠ a 0 ∧ Gs.Adj (a 1) y0 ∧ Gs.Adj (a 2) y0 ∧
+      GoodRel G c X0 (insert y0 X0) ∧ PartnerOK G c pr s kk 0 a y0 := by
+    intro y0 h
+    rw [hA0, mem_sdiff, mem_erase, mem_pairNbhd_self] at h
+    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    exact ⟨h1, h2 _ (by simp), h2 _ (by simp), mem_exclI_not h3⟩
+  have m1 : ∀ y0 y1, y1 ∈ A1 y0 →
+      y1 ≠ a 1 ∧ Gs.Adj (a 0) y1 ∧ Gs.Adj (a 2) y1 ∧ Gs.Adj y0 y1 ∧
+      GoodRel G c X0 (insert y1 (insert y0 X0)) ∧ PartnerOK G c pr s kk 1 a y1 := by
+    intro y0 y1 h
+    rw [hA1, mem_sdiff, mem_erase, mem_pairNbhd_self] at h
+    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    exact ⟨h1, h2 _ (by simp), h2 _ (by simp), h2 _ (by simp), mem_exclI_not h3⟩
+  have m2 : ∀ y0 y1 y2, y2 ∈ A2 y0 y1 → y2 ≠ a 2 ∧ Gs.Adj (a 0) y2 ∧ Gs.Adj (a 1) y2 ∧
+      Gs.Adj y0 y2 ∧ Gs.Adj y1 y2 ∧
+      GoodRel G c X0 (insert y2 (insert y1 (insert y0 X0))) ∧ PartnerOK G c pr s kk 2 a y2 := by
+    intro y0 y1 y2 h
+    rw [hA2, mem_sdiff, mem_erase, mem_pairNbhd_self] at h
+    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    exact ⟨h1, h2 _ (by simp), h2 _ (by simp), h2 _ (by simp), h2 _ (by simp), mem_exclI_not h3⟩
+  have hX0c : X0.card ≤ 3 := card_triSet_le a
+  have hEc : ∀ {X : Finset (Fin n)}, X0 ⊆ X → GoodRel G c X0 X → X.card ≤ 5 → ∀ j,
+      ((E X j).card : ℝ) ≤ δ ^ 4 * n / 16 := fun hX0' hX hXc j =>
+    (card_exclI_le hbad hη pr hinjp hinjn s kk a hX0' hX hXc j).trans hηδ
+  have c0 : 3 / 4 * δ ^ 2 * n ≤ (A0.card : ℝ) :=
+    level_geG hT hε hδ (card_pair a12) (by norm_num) (hpair _ (by rw [card_pair a12]))
+      _ _ (hEc subset_rfl (goodRel_self G c X0) (by omega) 0)
+  have c1 : ∀ y0 ∈ A0, 3 / 4 * δ ^ 3 * n ≤ ((A1 y0).card : ℝ) := by
+    intro y0 hy0
+    obtain ⟨h0, h1, h2, hg, -⟩ := m0 y0 hy0
+    have hy0X : y0 ∉ X0 := by
+      rw [hmemX0]; rintro (h | h | h)
+      · exact h0 h
+      · exact Gs.ne_of_adj h1 h.symm
+      · exact Gs.ne_of_adj h2 h.symm
+    have hS3 : ({a 0, a 2, y0} : Finset (Fin n)).card = 3 := by
+      rw [card_eq_three]
+      exact ⟨_, _, _, a02, Ne.symm h0, (Gs.ne_of_adj h2), rfl⟩
+    refine level_geG hT hε hδ hS3 (by norm_num) ?_ _ _ ?_
+    · refine goodSet_of_goodRel hpair hg (fun v hv => ?_) (by omega) ?_
+      · simp only [mem_insert, mem_singleton] at hv
+        rcases hv with rfl | rfl | rfl
+        · exact mem_insert_of_mem (by simp [hX0, triSet])
+        · exact mem_insert_of_mem (by simp [hX0, triSet])
+        · exact mem_insert_self _ _
+      · calc _ ≤ ({a 0, a 2} : Finset (Fin n)).card := card_le_card (fun v hv => by
+              rw [mem_inter] at hv
+              simp only [mem_insert, mem_singleton] at hv ⊢
+              rcases hv.1 with h | h | h
+              · exact Or.inl h
+              · exact Or.inr h
+              · exact absurd (h ▸ hv.2) hy0X)
+          _ ≤ 2 := card_le_two
+    · refine hEc (subset_insert _ _) hg ?_ 1
+      exact (card_insert_le _ _).trans (by omega)
+  have c2 : ∀ y0 ∈ A0, ∀ y1 ∈ A1 y0, 3 / 4 * δ ^ 4 * n ≤ ((A2 y0 y1).card : ℝ) := by
+    intro y0 hy0 y1 hy1
+    obtain ⟨h0, h1, h2, -, -⟩ := m0 y0 hy0
+    obtain ⟨g0, g1, g2, g3, hg, -⟩ := m1 y0 y1 hy1
+    have hy0X : y0 ∉ X0 := by
+      rw [hmemX0]; rintro (h | h | h)
+      · exact h0 h
+      · exact Gs.ne_of_adj h1 h.symm
+      · exact Gs.ne_of_adj h2 h.symm
+    have hy1X : y1 ∉ X0 := by
+      rw [hmemX0]; rintro (h | h | h)
+      · exact Gs.ne_of_adj g1 h.symm
+      · exact g0 h
+      · exact Gs.ne_of_adj g2 h.symm
+    have hS4 : ({a 0, a 1, y0, y1} : Finset (Fin n)).card = 4 := by
+      rw [card_insert_of_notMem, card_eq_three.2 ⟨_, _, _, Gs.ne_of_adj h1, Ne.symm g0,
+        Gs.ne_of_adj g3, rfl⟩]
+      simp only [mem_insert, mem_singleton, not_or]
+      exact ⟨a01, Ne.symm h0, Gs.ne_of_adj g1⟩
+    refine level_geG hT hε hδ hS4 (by norm_num) ?_ _ _ ?_
+    · refine goodSet_of_goodRel hpair hg (fun v hv => ?_) (by omega) ?_
+      · simp only [mem_insert, mem_singleton] at hv
+        rcases hv with rfl | rfl | rfl | rfl
+        · exact mem_insert_of_mem (mem_insert_of_mem (by simp [hX0, triSet]))
+        · exact mem_insert_of_mem (mem_insert_of_mem (by simp [hX0, triSet]))
+        · exact mem_insert_of_mem (mem_insert_self _ _)
+        · exact mem_insert_self _ _
+      · calc _ ≤ ({a 0, a 1} : Finset (Fin n)).card := card_le_card (fun v hv => by
+              rw [mem_inter] at hv
+              simp only [mem_insert, mem_singleton] at hv ⊢
+              rcases hv.1 with h | h | h | h
+              · exact Or.inl h
+              · exact Or.inr h
+              · exact absurd (h ▸ hv.2) hy0X
+              · exact absurd (h ▸ hv.2) hy1X)
+          _ ≤ 2 := card_le_two
+    · refine hEc ((subset_insert _ _).trans (subset_insert _ _)) hg ?_ 2
+      exact (card_insert_le _ _).trans ((Nat.add_le_add_right (card_insert_le _ _) _).trans
+        (by omega))
+  -- the injection from the greedy choices
+  have hle : ((A0.sigma fun y0 => (A1 y0).sigma fun y1 => A2 y0 y1).card : ℝ) ≤
+      ((good1 Gs a).filter (fun y => QG G c tri pr k s y)).card := by
+    refine (Nat.cast_le.2 (card_le_card_of_injOn
+      (fun z : (Σ _ : Fin n, Σ _ : Fin n, Fin n) => (![z.1, z.2.1, z.2.2] : Cfg n))
+      ?_ ?_))
+    · rintro ⟨y0, y1, y2⟩ hz
+      simp only [coe_sigma, Set.mem_sigma_iff, mem_coe] at hz
+      obtain ⟨h0, h1, h2, -, p0⟩ := m0 y0 hz.1
+      obtain ⟨g0, g1, g2, g3, -, p1⟩ := m1 y0 y1 hz.2.1
+      obtain ⟨k0, k1, k2, k3, k4, hgood, p2⟩ := m2 y0 y1 y2 hz.2.2
+      rw [mem_coe, mem_filter]
+      refine ⟨mem_good1 ha ?_ ?_ ?_, ?_⟩
+      · intro j j' hjj
+        fin_cases j <;> fin_cases j' <;> simp at hjj ⊢
+        · exact h1.symm
+        · exact h2.symm
+        · exact g1.symm
+        · exact g2.symm
+        · exact k1.symm
+        · exact k2.symm
+      · intro j j' hjj
+        fin_cases j <;> fin_cases j' <;> simp at hjj ⊢
+        · exact g3
+        · exact k3
+        · exact g3.symm
+        · exact k4
+        · exact k3.symm
+        · exact k4.symm
+      · intro j
+        fin_cases j
+        · exact Ne.symm h0
+        · exact Ne.symm g0
+        · exact Ne.symm k0
+      · simp only [QG, hk, ↓reduceDIte]
+        refine ⟨?_, fun i j w => ?_⟩
+        · have heq : triSet (tri ⟨k, hk⟩) ∪ triSet (![y0, y1, y2] : Cfg n) =
+              insert y2 (insert y1 (insert y0 X0)) := by
+            ext v; simp only [hX0, hadef, hkk, triSet, mem_union, mem_insert, mem_singleton,
+              Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
+              Matrix.tail_cons]
+            tauto
+          rw [heq]; exact hgood
+        · fin_cases j
+          · exact p0 i w
+          · exact p1 i w
+          · exact p2 i w
+    · rintro ⟨y0, y1, y2⟩ - ⟨y0', y1', y2'⟩ - h
+      have e0 := congrFun h 0
+      have e1 := congrFun h 1
+      have e2 := congrFun h 2
+      simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+        Matrix.head_cons, Matrix.tail_cons] at e0 e1 e2
+      subst e0 e1 e2
+      rfl
+  refine le_trans ?_ hle
+  rw [card_sigma]
+  push_cast
+  have hn : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+  calc 27 / 64 * δ ^ 9 * (n : ℝ) ^ 3
+      = (3 / 4 * δ ^ 2 * n) * ((3 / 4 * δ ^ 3 * n) * (3 / 4 * δ ^ 4 * n)) := by ring
+    _ ≤ ∑ y0 ∈ A0, ((3 / 4 * δ ^ 3 * n) * (3 / 4 * δ ^ 4 * n)) := by
+        rw [sum_const, nsmul_eq_mul]
+        exact mul_le_mul_of_nonneg_right c0 (by positivity)
+    _ ≤ ∑ y0 ∈ A0, ∑ y1 ∈ A1 y0, (3 / 4 * δ ^ 4 * n) := by
+        refine sum_le_sum fun y0 hy0 => ?_
+        rw [sum_const, nsmul_eq_mul]
+        exact mul_le_mul_of_nonneg_right (c1 y0 hy0) (by positivity)
+    _ ≤ ∑ y0 ∈ A0, ∑ y1 ∈ A1 y0, ((A2 y0 y1).card : ℝ) :=
+        sum_le_sum fun y0 hy0 => sum_le_sum fun y1 hy1 => c2 y0 hy0 y1 hy1
+    _ = _ := by simp [card_sigma]
+
 end KeevashRAC.CT
