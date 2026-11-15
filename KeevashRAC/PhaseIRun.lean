@@ -43,12 +43,27 @@ section Run
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (sg : Fin t → ℤ) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QI : Fin t → (ℕ → Fin 3 → F) → (Fin 3 → F) → Prop)
   (old : Finset (Sym2 F))
+
+/-- The choices before step `k` (later ones replaced by `0`). -/
+def truncH {C : Type*} [Zero C] (k : ℕ) (h : ℕ → C) : ℕ → C := fun i => if i < k then h i else 0
+
+theorem truncH_congr {C : Type*} [Zero C] {k : ℕ} {h h' : ℕ → C} (hh : ∀ i < k, h i = h' i) :
+    truncH k h = truncH k h' := by
+  funext i; unfold truncH; split_ifs with hi
+  · exact hh i hi
+  · rfl
+
+/-- A candidate of step `k`: a good value satisfying the extra filter `QI` (which only sees the
+choices before step `k`). -/
+def CandIP (k : ℕ) (hk : k < t) (h : ℕ → Fin 3 → F) (y : Fin 3 → F) : Prop :=
+  GoodI π Gs tri sg pr ⟨k, hk⟩ h y ∧ QI ⟨k, hk⟩ (truncH k h) y
 
 open Classical in
 /-- The candidates of step `k`. -/
 noncomputable def candI (k : ℕ) (h : ℕ → Fin 3 → F) : Finset (Fin 3 → F) :=
-  if hk : k < t then univ.filter (GoodI π Gs tri sg pr ⟨k, hk⟩ h) else ∅
+  if hk : k < t then univ.filter (CandIP π Gs tri sg pr QI k hk h) else ∅
 
 /-- The new edges chosen before step `k`. -/
 def prevI (k : ℕ) (h : ℕ → Fin 3 → F) : Finset (Sym2 F) :=
@@ -57,7 +72,7 @@ def prevI (k : ℕ) (h : ℕ → Fin 3 → F) : Finset (Sym2 F) :=
 open Classical in
 /-- The available candidates of step `k`: new edges not chosen before, edges of `O_f` not old. -/
 noncomputable def availI (k : ℕ) (h : ℕ → Fin 3 → F) : Finset (Fin 3 → F) :=
-  if hk : k < t then (candI π Gs tri sg pr k h).filter fun y =>
+  if hk : k < t then (candI π Gs tri sg pr QI k h).filter fun y =>
       Disjoint (newLabI π tri sg ⟨k, hk⟩ y) (prevI π tri sg k h) ∧
         Disjoint (oLabI π tri sg ⟨k, hk⟩ y) old
   else ∅
@@ -98,7 +113,7 @@ theorem hitI_le (k : ℕ) (h : ℕ → Fin 3 → F) (w : TestW F) (y : Fin 3 →
   · norm_num
 
 theorem availI_sub (k : ℕ) (h : ℕ → Fin 3 → F) :
-    availI π Gs tri sg pr old k h ⊆ candI π Gs tri sg pr k h := by
+    availI π Gs tri sg pr QI old k h ⊆ candI π Gs tri sg pr QI k h := by
   unfold availI; split_ifs
   · exact filter_subset _ _
   · exact empty_subset _
@@ -119,13 +134,13 @@ theorem crossOK_congr (k : Fin t) {h h' : ℕ → Fin 3 → F} (hh : ∀ i < (k 
   simp_rw [forbVals_congr π tri pr k hh]
 
 theorem candI_congr (k : ℕ) (h h' : ℕ → Fin 3 → F) (hh : ∀ i < k, h i = h' i) :
-    candI π Gs tri sg pr k h = candI π Gs tri sg pr k h' := by
+    candI π Gs tri sg pr QI k h = candI π Gs tri sg pr QI k h' := by
   classical
   unfold candI; split_ifs with hk
   · ext y
     simp only [mem_filter, mem_univ, true_and]
-    unfold GoodI
-    rw [crossOK_congr π tri pr ⟨k, hk⟩ hh y]
+    unfold CandIP GoodI
+    rw [crossOK_congr π tri pr ⟨k, hk⟩ hh y, truncH_congr hh]
   · rfl
 
 theorem prevI_congr (k : ℕ) (h h' : ℕ → Fin 3 → F) (hh : ∀ i < k, h i = h' i) :
@@ -135,10 +150,10 @@ theorem prevI_congr (k : ℕ) (h h' : ℕ → Fin 3 → F) (hh : ∀ i < k, h i 
   rw [hh k' (mem_range.1 hk')]
 
 theorem availI_congr (k : ℕ) (h h' : ℕ → Fin 3 → F) (hh : ∀ i < k, h i = h' i) :
-    availI π Gs tri sg pr old k h = availI π Gs tri sg pr old k h' := by
+    availI π Gs tri sg pr QI old k h = availI π Gs tri sg pr QI old k h' := by
   classical
   unfold availI; split_ifs with hk
-  · rw [candI_congr π Gs tri sg pr k h h' hh, prevI_congr π tri sg k h h' hh]
+  · rw [candI_congr π Gs tri sg pr QI k h h' hh, prevI_congr π tri sg k h h' hh]
   · rfl
 
 end Run
@@ -193,6 +208,7 @@ section RunBounds
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (sg : Fin t → ℤ) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QI : Fin t → (ℕ → Fin 3 → F) → (Fin 3 → F) → Prop)
   (old : Finset (Sym2 F))
 
 theorem newLabI_eq (k : Fin t) (y : Fin 3 → F) :
@@ -263,22 +279,23 @@ theorem mem_labs_iff {nb g m : ℕ} (σ : LShape nb g m) (β : Fin nb → F) (y 
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (sg : Fin t → ℤ) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QI : Fin t → (ℕ → Fin 3 → F) → (Fin 3 → F) → Prop)
   (old : Finset (Sym2 F))
 
 /-- **Exclusions in Phase I.** -/
 theorem card_candI_le (k : ℕ) (hk : k < t) (h : ℕ → Fin 3 → F) {Lm Dm Dold : ℕ}
     (hL : ∀ s, lineCnt (prevI π tri sg k h) s ≤ Lm) (hD : ∀ u, degCnt (prevI π tri sg k h) u ≤ Dm)
     (hDo : ∀ u, degCnt old u ≤ Dold) :
-    ((candI π Gs tri sg pr k h).card : ℝ) ≤ (availI π Gs tri sg pr old k h).card +
+    ((candI π Gs tri sg pr QI k h).card : ℝ) ≤ (availI π Gs tri sg pr QI old k h).card +
       (36 * (2 * (prevI π tri sg k h).card * Fintype.card F + (2 * Lm + 2 * Dm) *
           (Fintype.card F : ℝ) ^ 2) +
         9 * (2 * old.card * Fintype.card F + (2 * 0 + 2 * Dold) * (Fintype.card F : ℝ) ^ 2)) := by
   classical
-  set A := candI π Gs tri sg pr k h
+  set A := candI π Gs tri sg pr QI k h
   set σ := (shI (sg ⟨k, hk⟩)).toL
   set σo := oL (sg ⟨k, hk⟩)
   set β := betaI π tri ⟨k, hk⟩
-  have hsplit : A ⊆ availI π Gs tri sg pr old k h ∪
+  have hsplit : A ⊆ availI π Gs tri sg pr QI old k h ∪
       ((A.filter fun y => ∃ p ∈ σ.N, σ.lab β y p ∈ prevI π tri sg k h) ∪
         (A.filter fun y => ∃ p ∈ σo.N, σo.lab β y p ∈ old)) := by
     intro y hy
@@ -309,7 +326,7 @@ theorem card_candI_le (k : ℕ) (hk : k < t) (h : ℕ → Fin 3 → F) {Lm Dm Do
   simp only [show (3 : ℕ) - 2 = 1 from rfl, show (3 : ℕ) - 1 = 2 from rfl, pow_one, Nat.cast_zero, mul_zero, zero_add] at h1 h2
   have hc := (card_le_card hsplit).trans ((card_union_le _ _).trans
     (add_le_add le_rfl (card_union_le _ _)))
-  have hc' : (A.card : ℝ) ≤ (availI π Gs tri sg pr old k h).card +
+  have hc' : (A.card : ℝ) ≤ (availI π Gs tri sg pr QI old k h).card +
       ((A.filter fun y => ∃ p ∈ σ.N, σ.lab β y p ∈ prevI π tri sg k h).card +
         (A.filter fun y => ∃ p ∈ σo.N, σo.lab β y p ∈ old).card) := by exact_mod_cast hc
   have hpos : (0 : ℝ) ≤ 2 * (prevI π tri sg k h).card * Fintype.card F +
@@ -324,6 +341,7 @@ section Greedy
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (sg : Fin t → ℤ) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QI : Fin t → (ℕ → Fin 3 → F) → (Fin 3 → F) → Prop)
   (old : Finset (Sym2 F))
 
 theorem exists_sup_eq {α : Type*} [Fintype α] [Nonempty α] (f : α → ℕ) :
@@ -333,22 +351,22 @@ theorem exists_sup_eq {α : Type*} [Fintype α] [Nonempty α] (f : α → ℕ) :
 
 /-- **Phase I.** -/
 theorem phaseI_run {Nc Bv Bl : ℝ} (hNc : 0 < Nc) (B : TestW F → ℝ) {Dold : ℕ}
-    (hcount : ∀ k < t, ∀ h, Nc ≤ (candI π Gs tri sg pr k h).card)
+    (hcount : ∀ k < t, ∀ h, Nc ≤ (candI π Gs tri sg pr QI k h).card)
     (hDo : ∀ u, degCnt old u ≤ Dold)
     (hBv : ∀ u, B (Sum.inl u) ≤ Bv) (hBl : ∀ s, B (Sum.inr (Sum.inl s)) ≤ Bl)
     (hexcl : 36 * (2 * (36 * t) * Fintype.card F + (2 * Bl + 2 * Bv) * (Fintype.card F : ℝ) ^ 2) +
       9 * (2 * old.card * Fintype.card F + (2 * 0 + 2 * Dold) * (Fintype.card F : ℝ) ^ 2) ≤ Nc / 2)
     (hB : ∀ h w, 36 * Real.log (Fintype.card (TestW F)) +
-      (Real.exp 1 - 1) * muTot (candI π Gs tri sg pr) (hitI π tri sg) t h w ≤ B w) :
-    ∃ h : ℕ → Fin 3 → F, (∀ k < t, h k ∈ availI π Gs tri sg pr old k h) ∧
+      (Real.exp 1 - 1) * muTot (candI π Gs tri sg pr QI) (hitI π tri sg) t h w ≤ B w) :
+    ∃ h : ℕ → Fin 3 → F, (∀ k < t, h k ∈ availI π Gs tri sg pr QI old k h) ∧
       ∀ w, load (hitI π tri sg) t h w ≤ 36 * Real.log (Fintype.card (TestW F)) +
-        (Real.exp 1 - 1) * muTot (candI π Gs tri sg pr) (hitI π tri sg) t h w := by
+        (Real.exp 1 - 1) * muTot (candI π Gs tri sg pr QI) (hitI π tri sg) t h w := by
   classical
   haveI : Nonempty F := ⟨0⟩
-  refine exists_greedy_run (candI π Gs tri sg pr) (availI π Gs tri sg pr old) (hitI π tri sg)
+  refine exists_greedy_run (candI π Gs tri sg pr QI) (availI π Gs tri sg pr QI old) (hitI π tri sg)
     (by norm_num : (0 : ℝ) < 36) (hitI_nonneg π tri sg) (hitI_le π tri sg) t B
-    (candI_congr π Gs tri sg pr) (fun _ _ _ _ => rfl) (availI_congr π Gs tri sg pr old)
-    (availI_sub π Gs tri sg pr old) ?_ hB (fun _ _ => 0)
+    (candI_congr π Gs tri sg pr QI) (fun _ _ _ _ => rfl) (availI_congr π Gs tri sg pr QI old)
+    (availI_sub π Gs tri sg pr QI old) ?_ hB (fun _ _ => 0)
   intro k hk h hload
   obtain ⟨s0, hs0⟩ := exists_sup_eq (fun s => lineCnt (prevI π tri sg k h) s)
   obtain ⟨u0, hu0⟩ := exists_sup_eq (fun u => degCnt (prevI π tri sg k h) u)
@@ -360,7 +378,7 @@ theorem phaseI_run {Nc Bv Bl : ℝ} (hNc : 0 < Nc) (B : TestW F → ℝ) {Dold :
   have hDm : (Dm : ℝ) ≤ Bv := by
     rw [hu0]
     exact (degCnt_prevI_le π tri sg k h u0).trans ((hload _).trans (hBv u0))
-  have hc := card_candI_le π Gs tri sg pr old k hk h (Lm := Lm) (Dm := Dm)
+  have hc := card_candI_le π Gs tri sg pr QI old k hk h (Lm := Lm) (Dm := Dm)
     (fun s => le_sup (f := fun s => lineCnt (prevI π tri sg k h) s) (mem_univ s))
     (fun u => le_sup (f := fun u => degCnt (prevI π tri sg k h) u) (mem_univ u)) hDo
   have hprev : ((prevI π tri sg k h).card : ℝ) ≤ 36 * t := by
@@ -375,7 +393,7 @@ theorem phaseI_run {Nc Bv Bl : ℝ} (hNc : 0 < Nc) (B : TestW F → ℝ) {Dold :
     gcongr
   have hcn := hcount k hk h
   constructor
-  · have : ((candI π Gs tri sg pr k h).card : ℝ) ≤ 2 * (availI π Gs tri sg pr old k h).card := by
+  · have : ((candI π Gs tri sg pr QI k h).card : ℝ) ≤ 2 * (availI π Gs tri sg pr QI old k h).card := by
       linarith
     exact_mod_cast this
   · rw [nonempty_iff_ne_empty]
@@ -413,6 +431,7 @@ theorem _root_.KeevashRAC.CShape.sum_hitT_le {nb g m : ℕ} (σ : CShape nb g m)
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (sg : Fin t → ℤ) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QI : Fin t → (ℕ → Fin 3 → F) → (Fin 3 → F) → Prop)
 
 /-- Whether the test set `w` is attached to the base of step `k`. -/
 def indI (k : Fin t) (w : TestW F) : ℝ :=
@@ -448,12 +467,12 @@ theorem ite_base_le (k : Fin t) (σ : CShape 3 3 15) (hσ : σ.ConstSingle) (v :
 
 /-- **The expected hits of a Phase I step.** -/
 theorem qStepI_le {Nc : ℝ} (hNc : 0 < Nc) (k : ℕ) (hk : k < t) (h : ℕ → Fin 3 → F)
-    (hcount : Nc ≤ (candI π Gs tri sg pr k h).card) (w : TestW F) :
-    qStep (candI π Gs tri sg pr) (hitI π tri sg) k h w ≤
+    (hcount : Nc ≤ (candI π Gs tri sg pr QI k h).card) (w : TestW F) :
+    qStep (candI π Gs tri sg pr QI) (hitI π tri sg) k h w ≤
       144 / Nc * ((Fintype.card F : ℝ) ^ 2 +
         (Fintype.card F : ℝ) ^ 3 * indI π tri ⟨k, hk⟩ w) := by
   classical
-  set A := candI π Gs tri sg pr k h
+  set A := candI π Gs tri sg pr QI k h
   set σ := shI (sg ⟨k, hk⟩)
   set β := betaI π tri ⟨k, hk⟩
   have hA : (0 : ℝ) < A.card := lt_of_lt_of_le hNc hcount

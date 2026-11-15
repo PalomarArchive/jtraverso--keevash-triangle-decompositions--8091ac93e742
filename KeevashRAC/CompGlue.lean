@@ -177,15 +177,17 @@ noncomputable def Dall (π : Fin n → F) : Finset (Sym2 F) := by
   exact (univ.filter (KeyOK (t := t) (r := r) sg)).biUnion (memLab tri sg pr h₁ h₂ π)
 
 /-- **Completion, part 1, applied to the output of the two phases.** For a family `M₂` of
-triangles of alive members of sign `-1` (the output `negTri` of `comp_out`), if octahedral
-triangles have at least `Nc` shuffles and the octahedra are suitably bounded, there are `M₃`,
+triangles of alive members of sign `-1` (the output `negTri` of `comp_out`), if the bottom
+triangles of the keys have at least `Nc` shuffles and the octahedra are suitably bounded, there are `M₃`,
 `M₄` as required by Strategy 2.2 with `M₂ ⊆ M₄`. -/
 theorem completion_shuffles (hπ : Function.Injective π) (hR : RunsOK Gs tri sg pr h₁ h₂ π)
     {Φ : Finset (Fin n) → ℤ} (hL : IsSignedListing Φ tri sg) (hP : IsPairing tri sg L pr)
     {G : SimpleGraph (Fin n)} (hGs : Gs ≤ G) (M₂ : Finset (Finset (Fin n)))
     (hneg : ∀ T' ∈ M₂, ∃ a ∈ alive pr, sgnOf sg a = -1 ∧
       triOf tri pr (topI π h₁) (topII π h₂) a = T')
-    {Nc : ℝ} (hNc : 0 < Nc) (hc41 : ∀ z, IsOctahedral G π z → Nc ≤ shuffleCount Gs π z)
+    {Nc : ℝ} (hNc : 0 < Nc)
+    (hkey : ∀ {a : (Fin t ⊕ Fin r) × (Fin 3 → Fin 2)}, KeyOK sg (keyOf a) → a.2 ≠ 0 →
+      Nc ≤ shuffleCount Gs π (zOf tri sg pr h₁ h₂ π (keyOf a)))
     {DD LD : ℕ} (hDD : ∀ u, degCnt (Dall tri sg pr h₁ h₂ π) u ≤ DD)
     (hLD : ∀ l, lineCnt (Dall tri sg pr h₁ h₂ π) l ≤ LD)
     (hexcl : 180 * (2 * ((Dall tri sg pr h₁ h₂ π).card + 180 * M₂.card) +
@@ -226,7 +228,7 @@ theorem completion_shuffles (hπ : Function.Injective π) (hR : RunsOK Gs tri sg
   have hcount : ∀ s < T, Nc ≤ shuffleCount Gs π (z s) := by
     intro s hs
     rw [hz s hs]
-    exact hc41 _ (isOctahedral_zOf tri sg pr h₁ h₂ hGs hπ hR (hok s hs).1 (hok s hs).2)
+    exact hkey (hok s hs).1 (hok s hs).2
   obtain ⟨h, h1, h2, h3, h4, h5⟩ :=
     shuffle_stage π Gs z (Dall tri sg pr h₁ h₂ π) hπ hD hO hNc hcount hDD hLD hexcl
   refine ⟨M3out π T z h, M4out π T z h, h1, h2, h3, h4, fun T' hT' => ?_⟩

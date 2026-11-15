@@ -66,8 +66,8 @@ theorem newLabII_sub_prevII (pre : Finset (Sym2 F)) {i i' : ℕ} (hi : i < r) (h
 
 /-- The hypotheses: every step chose an available candidate. -/
 structure RunsOK (π : Fin n → F) : Prop where
-  run1 : ∀ k < t, h₁ k ∈ availI π Gs tri sg pr (oldLab tri π) k h₁
-  run2 : ∀ i < r, h₂ i ∈ availII π Gs tri pr h₁ (oldLab tri π) (preI π tri sg h₁) i h₂
+  run1 : ∀ k < t, h₁ k ∈ availI π Gs tri sg pr (fun _ _ _ => True) (oldLab tri π) k h₁
+  run2 : ∀ i < r, h₂ i ∈ availII π Gs tri pr (fun _ _ => True) h₁ (oldLab tri π) (preI π tri sg h₁) i h₂
 
 variable {Gs tri sg pr h₁ h₂}
 
@@ -78,7 +78,7 @@ theorem RunsOK.good1 (hR : RunsOK Gs tri sg pr h₁ h₂ π) (k : Fin t) :
   unfold availI at this; rw [dif_pos k.2] at this
   have := (mem_filter.1 this).1
   unfold candI at this; rw [dif_pos k.2] at this
-  exact (mem_filter.1 this).2
+  exact ((@mem_filter _ _ _ _ _).1 this).2.1
 
 theorem RunsOK.fresh1 (hR : RunsOK Gs tri sg pr h₁ h₂ π) (k : Fin t) :
     Disjoint (newLabI π tri sg k (h₁ k)) (prevI π tri sg k h₁) ∧
@@ -95,7 +95,7 @@ theorem RunsOK.good2 (hR : RunsOK Gs tri sg pr h₁ h₂ π) (i : Fin r) :
   unfold availII at this; rw [dif_pos i.2] at this
   have := (mem_filter.1 this).1
   unfold candII at this; rw [dif_pos i.2] at this
-  exact (mem_filter.1 this).2
+  exact ((@mem_filter _ _ _ _ _).1 this).2.1
 
 theorem RunsOK.fresh2 (hR : RunsOK Gs tri sg pr h₁ h₂ π) (i : Fin r) :
     Disjoint (newLabII π tri pr h₁ i (h₂ i)) (prevII π tri pr h₁ (preI π tri sg h₁) i h₂) ∧

@@ -151,7 +151,7 @@ theorem master : ∃ b₀ : ℝ, 0 < b₀ ∧ ∃ n₀ : ℕ, ∀ n : ℕ, n₀ 
   have hLG : ∀ u v, L.Adj u v → G.Adj u v ∧ ¬ Gs.Adj u v := fun u v h => h.1
   -- Cover
   obtain ⟨Mc, hMcG, hMc, hSGs, hSb⟩ := hcov n hn2 G Gs L c (b ^ (1 / 4 : ℝ)) c₂ γ hGs (fun x y h => (hLG x y h).1)
-    hty hdens hγ (fun x y h => (hLG x y h).2) hLb (by linarith) hc₁ hc₂def
+    (fun S Ss hS hcard => hty S Ss hS (hcard.trans (by norm_num))) hdens hγ (fun x y h => (hLG x y h).2) hLb (by linarith) hc₁ hc₂def
     (by rw [show -(1 / 2 : ℝ) = -(1 / 2) by norm_num]; exact hc₂n)
   set S := CoverStep.coveredPart Gs Mc with hSdef
   -- the covers of `N` and of the template

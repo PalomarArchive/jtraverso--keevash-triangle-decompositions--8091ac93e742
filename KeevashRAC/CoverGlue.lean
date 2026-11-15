@@ -92,7 +92,7 @@ theorem cover_stage {a : ℝ} (ha : a < 1) : ∃ n₀ : ℕ, ∀ n : ℕ, n₀ �
     ∀ (G Gs L : SimpleGraph (Fin n)) [DecidableRel G.Adj] [DecidableRel Gs.Adj]
       [DecidableRel L.Adj] (c c₁ c₂ γ : ℝ),
       Gs ≤ G → (∀ x y, L.Adj x y → G.Adj x y) →
-      Pseudorandom.Keevash.IsPairTypical G Gs (6 * c) 16 →
+      Pseudorandom.Keevash.IsPairTypical G Gs (6 * c) 2 →
       |Pseudorandom.Keevash.density Gs - γ * Pseudorandom.Keevash.density G ^ 3| ≤
         3 * c * (γ * Pseudorandom.Keevash.density G ^ 3) → 1 / 4 < γ →
       (∀ x y, L.Adj x y → ¬ Gs.Adj x y) → Pseudorandom.Keevash.IsBounded L c₁ →

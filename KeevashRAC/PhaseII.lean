@@ -34,6 +34,7 @@ section Data
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QII : Fin r → (Fin 2 → F) → Prop)
   (h₁ : ℕ → Fin 3 → F) (old pre : Finset (Sym2 F))
 
 /-- The base labels `a, b, c, c'` of pair `i`. -/
@@ -63,10 +64,13 @@ def GoodII (i : Fin r) (y : Fin 2 → F) : Prop :=
   shapeII.GoodY (betaII π tri pr h₁ i) π Gs y ∧
     ∀ o : Fin 4, (o : ℕ) ≠ 0 → ∑ j : Fin 3, labII π tri pr h₁ i y (shapeII.oct o (j, 0)) ≠ 0
 
+/-- A candidate of step `i`: a good value satisfying the extra filter `QII`. -/
+def CandIIP (i : Fin r) (y : Fin 2 → F) : Prop := GoodII π Gs tri pr h₁ i y ∧ QII i y
+
 open Classical in
 /-- The candidates of step `i`. -/
 noncomputable def candII (i : ℕ) (_h : ℕ → Fin 2 → F) : Finset (Fin 2 → F) :=
-  if hi : i < r then univ.filter (GoodII π Gs tri pr h₁ ⟨i, hi⟩) else ∅
+  if hi : i < r then univ.filter (CandIIP π Gs tri pr QII h₁ ⟨i, hi⟩) else ∅
 
 /-- The new edges chosen before step `i` (with the edges `pre` of Phase I). -/
 def prevII (i : ℕ) (h : ℕ → Fin 2 → F) : Finset (Sym2 F) :=
@@ -76,7 +80,7 @@ def prevII (i : ℕ) (h : ℕ → Fin 2 → F) : Finset (Sym2 F) :=
 open Classical in
 /-- The available candidates. -/
 noncomputable def availII (i : ℕ) (h : ℕ → Fin 2 → F) : Finset (Fin 2 → F) :=
-  if hi : i < r then (candII π Gs tri pr h₁ i h).filter fun y =>
+  if hi : i < r then (candII π Gs tri pr QII h₁ i h).filter fun y =>
       Disjoint (newLabII π tri pr h₁ ⟨i, hi⟩ y) (prevII π tri pr h₁ pre i h) ∧
         Disjoint (oLabII π tri pr h₁ ⟨i, hi⟩ y) old
   else ∅

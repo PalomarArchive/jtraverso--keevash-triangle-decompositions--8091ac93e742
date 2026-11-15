@@ -152,24 +152,24 @@ theorem completion {π : Fin n → F} (hπ : Function.Injective π) (hπ0 : ∀ 
       positivity
     nlinarith
   -- Phase I
-  have hcount1 : ∀ k < t, ∀ h, N1 ≤ (candI π Gs tri sg pr k h).card := fun k hk h => by
+  have hcount1 : ∀ k < t, ∀ h, N1 ≤ (candI π Gs tri sg pr (fun _ _ _ => True) k h).card := fun k hk h => by
     rw [hN1def]; unfold nc1
     exact card_candI_ge tri sg pr hπ hπ0 hOK hF hL.inj hP.injp hP.injn hc hd0 hd1 k hk h
   have hB1 : ∀ h w, 36 * Real.log (Fintype.card (TestW F)) +
-      (Real.exp 1 - 1) * muTot (candI π Gs tri sg pr) (hitI π tri sg) t h w ≤
+      (Real.exp 1 - 1) * muTot (candI π Gs tri sg pr (fun _ _ _ => True)) (hitI π tri sg) t h w ≤
         (fun _ => b1) w := by
     intro h w
-    have := muTot_I_le π Gs tri sg pr hN1 hcount1 h w (sum_indI_le π tri hπ hdeg w)
+    have := muTot_I_le π Gs tri sg pr (fun _ _ _ => True) hN1 hcount1 h w (sum_indI_le π tri hπ hdeg w)
     have := mul_le_mul_of_nonneg_left this he
     show _ ≤ b1
     rw [hb1def]; unfold bet1
     linarith
-  obtain ⟨h₁, hrun1, hload1⟩ := phaseI_run π Gs tri sg pr (oldLab tri π) hN1 (fun _ => b1)
+  obtain ⟨h₁, hrun1, hload1⟩ := phaseI_run π Gs tri sg pr (fun _ _ _ => True) (oldLab tri π) hN1 (fun _ => b1)
     hcount1 hDo (fun _ => le_rfl) (fun _ => le_rfl) hexcl1 hB1
   have hl1 : ∀ w, load (hitI π tri sg) t h₁ w ≤ b1 := fun w => (hload1 w).trans (hB1 h₁ w)
   have hR1 : Run1 π Gs tri sg pr (oldLab tri π) h₁ := hrun1
   -- Phase II
-  have hcount2 : ∀ i < r, ∀ h, N2 ≤ (candII π Gs tri pr h₁ i h).card := fun i hi h => by
+  have hcount2 : ∀ i < r, ∀ h, N2 ≤ (candII π Gs tri pr (fun _ _ => True) h₁ i h).card := fun i hi h => by
     rw [hN2def]; unfold nc2
     exact card_candII_ge tri pr h₁ hπ hOK hF hc hd0 hd1 i hi
       (nd_pair hπ hπ0 hL hP hR1 ⟨i, hi⟩) (base_pair hGs hP hR1 ⟨i, hi⟩) h
@@ -181,10 +181,10 @@ theorem completion {π : Fin n → F} (hπ : Function.Injective π) (hπ0 : ∀ 
     · have := hl1 (Sum.inl s); show 6 * _ ≤ _; linarith
     · show 6 * 0 ≤ _; linarith
   have hB2 : ∀ h w, 36 * Real.log (Fintype.card (TestW F)) +
-      (Real.exp 1 - 1) * muTot (candII π Gs tri pr h₁) (hitII π tri pr h₁) r h w ≤
+      (Real.exp 1 - 1) * muTot (candII π Gs tri pr (fun _ _ => True) h₁) (hitII π tri pr h₁) r h w ≤
         (fun _ => b2) w := by
     intro h w
-    have := muTot_II_le π Gs tri pr h₁ hN2 hcount2 h w (hK w)
+    have := muTot_II_le π Gs tri pr (fun _ _ => True) h₁ hN2 hcount2 h w (hK w)
     have := mul_le_mul_of_nonneg_left this he
     show _ ≤ b2
     rw [hb2def]; unfold bet2
@@ -200,7 +200,7 @@ theorem completion {π : Fin n → F} (hπ : Function.Injective π) (hπ0 : ∀ 
       2 * (⌊b1⌋₊ + b2)) * Fintype.card F) +
       7 * (2 * (oldLab tri π).card + (2 * 0 + 2 * Dold) * Fintype.card F) ≤ N2 / 2 := by
     linarith
-  obtain ⟨h₂, hrun2, hload2⟩ := phaseII_run π Gs tri pr h₁ (oldLab tri π) (preI π tri sg h₁) hN2
+  obtain ⟨h₂, hrun2, hload2⟩ := phaseII_run π Gs tri pr (fun _ _ => True) h₁ (oldLab tri π) (preI π tri sg h₁) hN2
     (fun _ => b2) (fun i hi => hcount2 i hi _) hDo hDp hLp (fun _ => le_rfl) (fun _ => le_rfl) hexcl2' hB2
   have hl2 : ∀ w, load (hitII π tri pr h₁) r h₂ w ≤ b2 := fun w => (hload2 w).trans (hB2 h₂ w)
   have hR : RunsOK Gs tri sg pr h₁ h₂ π := ⟨hrun1, hrun2⟩
@@ -236,7 +236,8 @@ theorem completion {π : Fin n → F} (hπ : Function.Injective π) (hπ0 : ∀ 
     rw [hb] at hexcl3
     nlinarith
   obtain ⟨M₃, M₄, h34, -, h3t, h4t, h24⟩ := completion_shuffles tri sg pr h₁ h₂ hπ hR hL hP hGs
-    M₂ hnegm hN3 hc41 hDD hLD hexcl3'
+    M₂ hnegm hN3 (fun hκ ha0 => hc41 _ (isOctahedral_zOf tri sg pr h₁ h₂ hGs hπ hR hκ ha0)) hDD hLD
+    hexcl3'
   exact ⟨posTri (psiOut tri pr π h₁ h₂ Φ sg), M₂, M₃, M₄, hcov, hc1, hpos, hneg, h34, h3t, h4t, h24⟩
 
 end Comp

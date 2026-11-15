@@ -34,14 +34,15 @@ namespace Comp
 variable {n : ℕ} {F : Type*} [AddCommGroup F] [Module (ZMod 2) F] [Fintype F] [DecidableEq F]
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (sg : Fin t → ℤ) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QI : Fin t → (ℕ → Fin 3 → F) → (Fin 3 → F) → Prop)
 
 /-! ### Phase I -/
 
 /-- **Total expected hits of Phase I.** -/
 theorem muTot_I_le {Nc : ℝ} (hNc : 0 < Nc)
-    (hcount : ∀ k < t, ∀ h, Nc ≤ (candI π Gs tri sg pr k h).card) (h : ℕ → Fin 3 → F)
+    (hcount : ∀ k < t, ∀ h, Nc ≤ (candI π Gs tri sg pr QI k h).card) (h : ℕ → Fin 3 → F)
     (w : TestW F) {K : ℝ} (hK : ∑ k : Fin t, indI π tri k w ≤ K) :
-    muTot (candI π Gs tri sg pr) (hitI π tri sg) t h w ≤
+    muTot (candI π Gs tri sg pr QI) (hitI π tri sg) t h w ≤
       144 / Nc * (t * (Fintype.card F : ℝ) ^ 2 + (Fintype.card F : ℝ) ^ 3 * K) := by
   classical
   obtain ⟨q, hq⟩ : ∃ q : ℝ, q = Fintype.card F := ⟨_, rfl⟩
@@ -50,10 +51,10 @@ theorem muTot_I_le {Nc : ℝ} (hNc : 0 < Nc)
   have hK' : ∑ k, x k ≤ K := by simp only [hx]; exact hK
   unfold muTot
   rw [sum_range]
-  have hs : ∀ k : Fin t, qStep (candI π Gs tri sg pr) (hitI π tri sg) k h w ≤
+  have hs : ∀ k : Fin t, qStep (candI π Gs tri sg pr QI) (hitI π tri sg) k h w ≤
       144 / Nc * (q ^ 2 + q ^ 3 * x k) := by
     intro k
-    have := qStepI_le π Gs tri sg pr hNc k k.2 h (hcount k k.2 h) w
+    have := qStepI_le π Gs tri sg pr QI hNc k k.2 h (hcount k k.2 h) w
     rw [← hq, ← hx k] at this
     exact this
   refine (sum_le_sum fun k _ => hs k).trans ?_
@@ -93,7 +94,7 @@ theorem sum_indI_le (hπ : Function.Injective π) {Dt : ℕ}
 
 /-! ### Phase II -/
 
-variable (h₁ : ℕ → Fin 3 → F)
+variable (QII : Fin r → (Fin 2 → F) → Prop) (h₁ : ℕ → Fin 3 → F)
 
 /-- The constant values of the configuration of pair `i`. -/
 def cvalsII (i : Fin r) : Finset F := constII.image fun B => ∑ b ∈ B, betaII π tri pr h₁ i b
@@ -110,15 +111,15 @@ theorem indII_nonneg (i : Fin r) (w : TestW F) : 0 ≤ indII π tri pr h₁ i w 
 
 /-- **The expected hits of a Phase II step.** -/
 theorem qStepII_le {Nc : ℝ} (hNc : 0 < Nc) (i : ℕ) (hi : i < r) (h : ℕ → Fin 2 → F)
-    (hcount : Nc ≤ (candII π Gs tri pr h₁ i h).card) (w : TestW F) :
-    qStep (candII π Gs tri pr h₁) (hitII π tri pr h₁) i h w ≤
+    (hcount : Nc ≤ (candII π Gs tri pr QII h₁ i h).card) (w : TestW F) :
+    qStep (candII π Gs tri pr QII h₁) (hitII π tri pr h₁) i h w ≤
       120 / Nc * ((Fintype.card F : ℝ) + (Fintype.card F : ℝ) ^ 2 * indII π tri pr h₁ ⟨i, hi⟩ w) := by
   classical
   have hmu := shapeII_mu
   have hcard : shapeII.newE.card = 30 := shapeII_card_newE
   have hoct : (shapeII.nOct : ℝ) = 4 := by norm_num [shapeII]
   set σ := shapeII with hσ
-  set A := candII π Gs tri pr h₁ i h
+  set A := candII π Gs tri pr QII h₁ i h
   set β := betaII π tri pr h₁ ⟨i, hi⟩
   obtain ⟨q, hq⟩ : ∃ q : ℝ, q = Fintype.card F := ⟨_, rfl⟩
   have hq0 : 0 ≤ q := by rw [hq]; exact Nat.cast_nonneg _
@@ -192,9 +193,9 @@ theorem qStepII_le {Nc : ℝ} (hNc : 0 < Nc) (i : ℕ) (hi : i < r) (h : ℕ →
 
 /-- **Total expected hits of Phase II.** -/
 theorem muTot_II_le {Nc : ℝ} (hNc : 0 < Nc)
-    (hcount : ∀ i < r, ∀ h, Nc ≤ (candII π Gs tri pr h₁ i h).card) (h : ℕ → Fin 2 → F)
+    (hcount : ∀ i < r, ∀ h, Nc ≤ (candII π Gs tri pr QII h₁ i h).card) (h : ℕ → Fin 2 → F)
     (w : TestW F) {K : ℝ} (hK : ∑ i : Fin r, indII π tri pr h₁ i w ≤ K) :
-    muTot (candII π Gs tri pr h₁) (hitII π tri pr h₁) r h w ≤
+    muTot (candII π Gs tri pr QII h₁) (hitII π tri pr h₁) r h w ≤
       120 / Nc * (r * (Fintype.card F : ℝ) + (Fintype.card F : ℝ) ^ 2 * K) := by
   classical
   obtain ⟨q, hq⟩ : ∃ q : ℝ, q = Fintype.card F := ⟨_, rfl⟩
@@ -203,10 +204,10 @@ theorem muTot_II_le {Nc : ℝ} (hNc : 0 < Nc)
   have hK' : ∑ i, x i ≤ K := by simp only [hx]; exact hK
   unfold muTot
   rw [sum_range]
-  have hs : ∀ i : Fin r, qStep (candII π Gs tri pr h₁) (hitII π tri pr h₁) i h w ≤
+  have hs : ∀ i : Fin r, qStep (candII π Gs tri pr QII h₁) (hitII π tri pr h₁) i h w ≤
       120 / Nc * (q + q ^ 2 * x i) := by
     intro i
-    have := qStepII_le π Gs tri pr h₁ hNc i i.2 h (hcount i i.2 h) w
+    have := qStepII_le π Gs tri pr QII h₁ hNc i i.2 h (hcount i i.2 h) w
     rw [← hq, ← hx i] at this
     exact this
   refine (sum_le_sum fun i _ => hs i).trans ?_

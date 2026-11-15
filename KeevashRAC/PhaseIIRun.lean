@@ -30,6 +30,7 @@ section Run
 
 variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t r : ℕ}
   (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+  (QII : Fin r → (Fin 2 → F) → Prop)
   (h₁ : ℕ → Fin 3 → F) (old pre : Finset (Sym2 F))
 
 theorem hitII_nonneg (i : ℕ) (h : ℕ → Fin 2 → F) (w : TestW F) (y : Fin 2 → F) :
@@ -57,7 +58,7 @@ theorem hitII_le (i : ℕ) (h : ℕ → Fin 2 → F) (w : TestW F) (y : Fin 2 �
   · norm_num
 
 theorem availII_sub (i : ℕ) (h : ℕ → Fin 2 → F) :
-    availII π Gs tri pr h₁ old pre i h ⊆ candII π Gs tri pr h₁ i h := by
+    availII π Gs tri pr QII h₁ old pre i h ⊆ candII π Gs tri pr QII h₁ i h := by
   unfold availII; split_ifs
   · exact filter_subset _ _
   · exact empty_subset _
@@ -69,7 +70,7 @@ theorem prevII_congr (i : ℕ) (h h' : ℕ → Fin 2 → F) (hh : ∀ j < i, h j
   rw [hh i' (mem_range.1 hi')]
 
 theorem availII_congr (i : ℕ) (h h' : ℕ → Fin 2 → F) (hh : ∀ j < i, h j = h' j) :
-    availII π Gs tri pr h₁ old pre i h = availII π Gs tri pr h₁ old pre i h' := by
+    availII π Gs tri pr QII h₁ old pre i h = availII π Gs tri pr QII h₁ old pre i h' := by
   unfold availII; split_ifs
   · rw [prevII_congr π tri pr h₁ pre i h h' hh]; rfl
   · rfl
@@ -137,15 +138,15 @@ theorem card_candII_le (i : ℕ) (hi : i < r) (h : ℕ → Fin 2 → F) {Lm Dm D
     (hL : ∀ s, lineCnt (prevII π tri pr h₁ pre i h) s ≤ Lm)
     (hD : ∀ u, degCnt (prevII π tri pr h₁ pre i h) u ≤ Dm)
     (hDo : ∀ u, degCnt old u ≤ Dold) :
-    ((candII π Gs tri pr h₁ i h).card : ℝ) ≤ (availII π Gs tri pr h₁ old pre i h).card +
+    ((candII π Gs tri pr QII h₁ i h).card : ℝ) ≤ (availII π Gs tri pr QII h₁ old pre i h).card +
       (30 * (2 * (prevII π tri pr h₁ pre i h).card + (2 * Lm + 2 * Dm) * Fintype.card F) +
         7 * (2 * old.card + (2 * 0 + 2 * Dold) * Fintype.card F)) := by
   classical
-  set A := candII π Gs tri pr h₁ i h
+  set A := candII π Gs tri pr QII h₁ i h
   set σ := shapeII.toL
   set σo : LShape 4 2 15 := oLII
   set β := betaII π tri pr h₁ ⟨i, hi⟩
-  have hsplit : A ⊆ availII π Gs tri pr h₁ old pre i h ∪
+  have hsplit : A ⊆ availII π Gs tri pr QII h₁ old pre i h ∪
       ((A.filter fun y => ∃ p ∈ σ.N, σ.lab β y p ∈ prevII π tri pr h₁ pre i h) ∪
         (A.filter fun y => ∃ p ∈ σo.N, σo.lab β y p ∈ old)) := by
     intro y hy
@@ -175,7 +176,7 @@ theorem card_candII_le (i : ℕ) (hi : i < r) (h : ℕ → Fin 2 → F) {Lm Dm D
   simp only [show (2 : ℕ) - 2 = 0 from rfl, show (2 : ℕ) - 1 = 1 from rfl, pow_one, pow_zero, mul_one, Nat.cast_zero, mul_zero, zero_add] at h1 h2
   have hc := (card_le_card hsplit).trans ((card_union_le _ _).trans
     (add_le_add le_rfl (card_union_le _ _)))
-  have hc' : (A.card : ℝ) ≤ (availII π Gs tri pr h₁ old pre i h).card +
+  have hc' : (A.card : ℝ) ≤ (availII π Gs tri pr QII h₁ old pre i h).card +
       ((A.filter fun y => ∃ p ∈ σ.N, σ.lab β y p ∈ prevII π tri pr h₁ pre i h).card +
         (A.filter fun y => ∃ p ∈ σo.N, σo.lab β y p ∈ old).card) := by exact_mod_cast hc
   norm_num
@@ -183,23 +184,23 @@ theorem card_candII_le (i : ℕ) (hi : i < r) (h : ℕ → Fin 2 → F) {Lm Dm D
 
 /-- **Phase II.** -/
 theorem phaseII_run {Nc Bv Bl : ℝ} (hNc : 0 < Nc) (B : TestW F → ℝ) {Dold Dpre Lpre : ℕ}
-    (hcount : ∀ i < r, Nc ≤ (candII π Gs tri pr h₁ i (fun _ _ => 0)).card)
+    (hcount : ∀ i < r, Nc ≤ (candII π Gs tri pr QII h₁ i (fun _ _ => 0)).card)
     (hDo : ∀ u, degCnt old u ≤ Dold) (hDp : ∀ u, degCnt pre u ≤ Dpre)
     (hLp : ∀ s, lineCnt pre s ≤ Lpre)
     (hBv : ∀ u, B (Sum.inl u) ≤ Bv) (hBl : ∀ s, B (Sum.inr (Sum.inl s)) ≤ Bl)
     (hexcl : 30 * (2 * (pre.card + 30 * r) + (2 * (Lpre + Bl) + 2 * (Dpre + Bv)) *
         Fintype.card F) + 7 * (2 * old.card + (2 * 0 + 2 * Dold) * Fintype.card F) ≤ Nc / 2)
     (hB : ∀ h w, 36 * Real.log (Fintype.card (TestW F)) +
-      (Real.exp 1 - 1) * muTot (candII π Gs tri pr h₁) (hitII π tri pr h₁) r h w ≤ B w) :
-    ∃ h : ℕ → Fin 2 → F, (∀ i < r, h i ∈ availII π Gs tri pr h₁ old pre i h) ∧
+      (Real.exp 1 - 1) * muTot (candII π Gs tri pr QII h₁) (hitII π tri pr h₁) r h w ≤ B w) :
+    ∃ h : ℕ → Fin 2 → F, (∀ i < r, h i ∈ availII π Gs tri pr QII h₁ old pre i h) ∧
       ∀ w, load (hitII π tri pr h₁) r h w ≤ 36 * Real.log (Fintype.card (TestW F)) +
-        (Real.exp 1 - 1) * muTot (candII π Gs tri pr h₁) (hitII π tri pr h₁) r h w := by
+        (Real.exp 1 - 1) * muTot (candII π Gs tri pr QII h₁) (hitII π tri pr h₁) r h w := by
   classical
   haveI : Nonempty F := ⟨0⟩
-  refine exists_greedy_run (candII π Gs tri pr h₁) (availII π Gs tri pr h₁ old pre)
+  refine exists_greedy_run (candII π Gs tri pr QII h₁) (availII π Gs tri pr QII h₁ old pre)
     (hitII π tri pr h₁) (by norm_num : (0 : ℝ) < 36) (hitII_nonneg π tri pr h₁)
     (hitII_le π tri pr h₁) r B (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl)
-    (availII_congr π Gs tri pr h₁ old pre) (availII_sub π Gs tri pr h₁ old pre) ?_ hB
+    (availII_congr π Gs tri pr QII h₁ old pre) (availII_sub π Gs tri pr QII h₁ old pre) ?_ hB
     (fun _ _ => 0)
   intro i hi h hload
   obtain ⟨s0, hs0⟩ := exists_sup_eq (fun s => lineCnt (prevII π tri pr h₁ pre i h) s)
@@ -218,7 +219,7 @@ theorem phaseII_run {Nc Bv Bl : ℝ} (hNc : 0 < Nc) (B : TestW F → ℝ) {Dold 
     have h2 := (hload _).trans (hBv u0)
     have h3 : (degCnt pre u0 : ℝ) ≤ Dpre := by exact_mod_cast hDp u0
     linarith
-  have hc := card_candII_le π Gs tri pr h₁ old pre i hi h (Lm := Lm) (Dm := Dm)
+  have hc := card_candII_le π Gs tri pr QII h₁ old pre i hi h (Lm := Lm) (Dm := Dm)
     (fun s => le_sup (f := fun s => lineCnt (prevII π tri pr h₁ pre i h) s) (mem_univ s))
     (fun u => le_sup (f := fun u => degCnt (prevII π tri pr h₁ pre i h) u) (mem_univ u)) hDo
   have hprev : ((prevII π tri pr h₁ pre i h).card : ℝ) ≤ pre.card + 30 * r := by
@@ -231,11 +232,11 @@ theorem phaseII_run {Nc Bv Bl : ℝ} (hNc : 0 < Nc) (B : TestW F → ℝ) {Dold 
         (Fintype.card F : ℝ)) ≤
       30 * (2 * (pre.card + 30 * r) + (2 * (Lpre + Bl) + 2 * (Dpre + Bv)) *
         Fintype.card F) := by gcongr
-  have hcn : Nc ≤ (candII π Gs tri pr h₁ i h).card := by
+  have hcn : Nc ≤ (candII π Gs tri pr QII h₁ i h).card := by
     have := hcount i hi; unfold candII at this ⊢; exact this
   constructor
-  · have : ((candII π Gs tri pr h₁ i h).card : ℝ) ≤
-        2 * (availII π Gs tri pr h₁ old pre i h).card := by linarith
+  · have : ((candII π Gs tri pr QII h₁ i h).card : ℝ) ≤
+        2 * (availII π Gs tri pr QII h₁ old pre i h).card := by linarith
     exact_mod_cast this
   · rw [nonempty_iff_ne_empty]
     intro he

@@ -165,7 +165,7 @@ theorem card_candI_ge (hπ : Function.Injective π) (hπ0 : ∀ x, π x ≠ 0) {
     (hd1 : Pseudorandom.Keevash.density G ≤ 1) (k : ℕ) (hk : k < t) (h : ℕ → Fin 3 → F) :
     (1 - 40 * c) * (Pseudorandom.Keevash.density G ^ 36 * ((n : ℝ) / 2 ^ a) ^ 12 *
         (Fintype.card F : ℝ) ^ 3) - 19 * (Fintype.card F : ℝ) ^ 2 ≤
-      (candI π (templateGraph G π) tri sg pr k h).card := by
+      (candI π (templateGraph G π) tri sg pr (fun _ _ _ => True) k h).card := by
   classical
   obtain ⟨kk, hkk⟩ : ∃ kk : Fin t, kk = ⟨k, hk⟩ := ⟨_, rfl⟩
   have hgood := card_goodY_I tri sg hπ hπ0 hOK hF kk (htri kk) hc hd0 hd1
@@ -177,16 +177,16 @@ theorem card_candI_ge (hπ : Function.Injective π) (hπ0 : ∀ x, π x ≠ 0) {
     sval β y (sadd (sadd (σ.vx (memI x 0)) (σ.vx (memI x 1))) (σ.vx (memI x 2))) = 0
   set B5 := (univ : Finset (Fin 3)).biUnion fun j => (forbVals π tri pr kk h j).biUnion fun v =>
     univ.filter fun y : Fin 3 → F => y j = v
-  have hsub : A ⊆ candI π (templateGraph G π) tri sg pr k h ∪ (B4 ∪ B5) := by
+  have hsub : A ⊆ candI π (templateGraph G π) tri sg pr (fun _ _ _ => True) k h ∪ (B4 ∪ B5) := by
     intro y hy
     have hy' := (mem_filter.1 hy).2
     by_cases h4 : ∀ x : Fin 3 → Fin 2, x ≠ 0 → ∑ i, labI π tri sg kk y (memI x i) ≠ 0
     · by_cases h5 : CrossOK π tri pr kk h y
       · refine mem_union_left _ ?_
         unfold candI; rw [dif_pos hk]
-        refine mem_filter.2 ⟨mem_univ _, ?_⟩
-        rw [← hkk]
-        exact ⟨hy', h4, h5⟩
+        refine (@mem_filter _ _ _ _ _).2 ⟨mem_univ _, ?_⟩
+        subst hkk
+        exact ⟨⟨hy', h4, h5⟩, trivial⟩
       · refine mem_union_right _ (mem_union_right _ ?_)
         unfold CrossOK at h5
         push Not at h5
@@ -224,7 +224,7 @@ theorem card_candI_ge (hπ : Function.Injective π) (hπ0 : ∀ x, π x ≠ 0) {
                   exact Nat.mul_le_mul_right _ (card_forbVals_le tri pr kk h hinj1 hinj2 j)
         _ = 12 * Fintype.card F ^ 2 := by simp; ring
     exact_mod_cast this
-  have hc' : (A.card : ℝ) ≤ (candI π (templateGraph G π) tri sg pr k h).card + (B4.card + B5.card) := by
+  have hc' : (A.card : ℝ) ≤ (candI π (templateGraph G π) tri sg pr (fun _ _ _ => True) k h).card + (B4.card + B5.card) := by
     have := (card_le_card hsub).trans ((card_union_le _ _).trans
       (add_le_add le_rfl (card_union_le _ _)))
     exact_mod_cast this

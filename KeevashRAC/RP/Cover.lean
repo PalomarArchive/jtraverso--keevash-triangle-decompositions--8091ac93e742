@@ -73,13 +73,13 @@ def CoverSucceeds (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] {t : ℕ}
     (ends : Fin t → Fin n × Fin n) (c₂ : ℝ) (ω : Fin t → Perm (Fin n)) : Prop :=
   ¬ Aborts Gs ends ω ∧ IsBounded (coveredPart Gs (coverTriangles Gs ends ω)) c₂
 
-/-- `(6c, 16)`-typicality of `(G, G*)` with `S* = S = {u, v}` gives
+/-- `(6c, 2)`-typicality of `(G, G*)` with `S* = S = {u, v}` gives
 `|G*(u) ∩ G*(v)| ≥ (1 - 12 c) d(G*)² n`. -/
 theorem card_candidates_ge {G Gs : SimpleGraph (Fin n)} [DecidableRel G.Adj]
-    [DecidableRel Gs.Adj] {c : ℝ} (hty : IsPairTypical G Gs (6 * c) 16) {u v : Fin n}
+    [DecidableRel Gs.Adj] {c : ℝ} (hty : IsPairTypical G Gs (6 * c) 2) {u v : Fin n}
     (huv : u ≠ v) :
     (1 - 12 * c) * density Gs ^ 2 * n ≤ ((candidates Gs (u, v)).card : ℝ) := by
-  have h := hty {u, v} {u, v} subset_rfl (by rw [card_pair huv]; norm_num)
+  have h := hty {u, v} {u, v} subset_rfl (card_pair huv).le
   rw [card_pair huv, sdiff_self, bot_eq_empty] at h
   have hset : (univ.filter fun y => (∀ x ∈ ({u, v} : Finset (Fin n)), Gs.Adj x y) ∧
       ∀ x ∈ (∅ : Finset (Fin n)), G.Adj x y) = candidates Gs (u, v) := by
@@ -150,7 +150,7 @@ theorem density_le_one (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] : density 
 /-- **Lemma 2.9, explicit form.** -/
 theorem lemma_2_9_explicit {G Gs L : SimpleGraph (Fin n)} [DecidableRel G.Adj]
     [DecidableRel Gs.Adj] [DecidableRel L.Adj] {t : ℕ} {ends : Fin t → Fin n × Fin n}
-    {c c₁ c₂ γ : ℝ} (hty : IsPairTypical G Gs (6 * c) 16)
+    {c c₁ c₂ γ : ℝ} (hty : IsPairTypical G Gs (6 * c) 2)
     (hds : |density Gs - γ * density G ^ 3| ≤ 3 * c * (γ * density G ^ 3)) (hγ : 1 / 4 < γ)
     (hLGs : ∀ x y, L.Adj x y → ¬ Gs.Adj x y) (hL : IsBounded L c₁)
     (hord : IsEdgeOrdering L ends) (hc : c ≤ 1 / 100) (hc₁ : c₁ ≤ density G ^ 12 / 10 ^ 4)
@@ -306,7 +306,7 @@ theorem eventually_mul_exp_le (b : ℝ) (hb : 0 < b) : ∃ n₀ : ℕ, ∀ n : �
 theorem lemma_2_9 {a : ℝ} (ha : a < 1) : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n →
     ∀ (G Gs L : SimpleGraph (Fin n)) [DecidableRel G.Adj] [DecidableRel Gs.Adj]
       [DecidableRel L.Adj] {t : ℕ} (ends : Fin t → Fin n × Fin n) (c c₁ c₂ γ : ℝ),
-      IsPairTypical G Gs (6 * c) 16 →
+      IsPairTypical G Gs (6 * c) 2 →
       |density Gs - γ * density G ^ 3| ≤ 3 * c * (γ * density G ^ 3) → 1 / 4 < γ →
       (∀ x y, L.Adj x y → ¬ Gs.Adj x y) → IsBounded L c₁ → IsEdgeOrdering L ends →
       c ≤ 1 / 100 → c₁ ≤ density G ^ 12 / 10 ^ 4 → c₂ = 10 ^ 2 * c₁ / density G ^ 6 →

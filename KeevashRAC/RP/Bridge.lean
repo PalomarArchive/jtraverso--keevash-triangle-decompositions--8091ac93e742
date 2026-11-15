@@ -83,7 +83,7 @@ probability at most `exp(-n^β)`. -/
 theorem lemma_2_9 {a : ℝ} (ha : a < 1) : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n →
     ∀ (G Gs L : SimpleGraph (Fin n)) [DecidableRel G.Adj] [DecidableRel Gs.Adj]
       [DecidableRel L.Adj] {t : ℕ} (ends : Fin t → Fin n × Fin n) (c c₁ c₂ γ : ℝ),
-      CoverStep.IsPairTypical G Gs (6 * c) 16 →
+      CoverStep.IsPairTypical G Gs (6 * c) 2 →
       |Pseudorandom.Keevash.density Gs - γ * Pseudorandom.Keevash.density G ^ 3| ≤
         3 * c * (γ * Pseudorandom.Keevash.density G ^ 3) → 1 / 4 < γ →
       (∀ x y, L.Adj x y → ¬ Gs.Adj x y) → Pseudorandom.Keevash.IsBounded L c₁ →
@@ -100,7 +100,7 @@ theorem lemma_2_9 {a : ℝ} (ha : a < 1) : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : �
 `n exp(-c₂ n / 16)`. -/
 theorem lemma_2_9_explicit {n : ℕ} {G Gs L : SimpleGraph (Fin n)} [DecidableRel G.Adj]
     [DecidableRel Gs.Adj] [DecidableRel L.Adj] {t : ℕ} {ends : Fin t → Fin n × Fin n}
-    {c c₁ c₂ γ : ℝ} (hty : CoverStep.IsPairTypical G Gs (6 * c) 16)
+    {c c₁ c₂ γ : ℝ} (hty : CoverStep.IsPairTypical G Gs (6 * c) 2)
     (hds : |Pseudorandom.Keevash.density Gs - γ * Pseudorandom.Keevash.density G ^ 3| ≤
       3 * c * (γ * Pseudorandom.Keevash.density G ^ 3)) (hγ : 1 / 4 < γ)
     (hLGs : ∀ x y, L.Adj x y → ¬ Gs.Adj x y) (hL : Pseudorandom.Keevash.IsBounded L c₁)

@@ -51,7 +51,7 @@ theorem card_candII_ge (hπ : Function.Injective π) {a : ℕ} {c : ℝ}
       (baseSet shapeII.vs)) (h : ℕ → Fin 2 → F) :
     (1 - 40 * c) * (Pseudorandom.Keevash.density G ^ 30 * ((n : ℝ) / 2 ^ a) ^ 9 *
         (Fintype.card F : ℝ) ^ 2) - 3 * (Fintype.card F : ℝ) ≤
-      (candII π (templateGraph G π) tri pr h₁ i h).card := by
+      (candII π (templateGraph G π) tri pr (fun _ _ => True) h₁ i h).card := by
   classical
   set β := betaII π tri pr h₁ ⟨i, hi⟩
   have hck := shapeII_checks
@@ -70,13 +70,13 @@ theorem card_candII_ge (hπ : Function.Injective π) {a : ℕ} {c : ℝ}
   set B := ((univ : Finset (Fin 4)).filter fun o : Fin 4 => (o : ℕ) ≠ 0).biUnion fun o =>
     univ.filter fun y : Fin 2 → F => sval β y (sadd (sadd (shapeII.vx (shapeII.oct o (0, 0)))
       (shapeII.vx (shapeII.oct o (1, 0)))) (shapeII.vx (shapeII.oct o (2, 0)))) = 0
-  have hsub : A ⊆ candII π (templateGraph G π) tri pr h₁ i h ∪ B := by
+  have hsub : A ⊆ candII π (templateGraph G π) tri pr (fun _ _ => True) h₁ i h ∪ B := by
     intro y hy
     by_cases h2 : ∀ o : Fin 4, (o : ℕ) ≠ 0 →
         ∑ j : Fin 3, labII π tri pr h₁ ⟨i, hi⟩ y (shapeII.oct o (j, 0)) ≠ 0
     · refine mem_union_left _ ?_
       unfold candII; rw [dif_pos hi]
-      exact mem_filter.2 ⟨mem_univ _, (mem_filter.1 hy).2, h2⟩
+      exact (@mem_filter _ _ _ _ _).2 ⟨mem_univ _, ⟨(mem_filter.1 hy).2, h2⟩, trivial⟩
     · push Not at h2
       obtain ⟨o, ho, hs⟩ := h2
       refine mem_union_right _ (mem_biUnion.2 ⟨o, mem_filter.2 ⟨mem_univ _, ho⟩,
@@ -95,7 +95,7 @@ theorem card_candII_ge (hπ : Function.Injective π) {a : ℕ} {c : ℝ}
             rw [sum_const, smul_eq_mul, pow_one]
             rfl
     exact_mod_cast this
-  have hc' : (A.card : ℝ) ≤ (candII π (templateGraph G π) tri pr h₁ i h).card + B.card := by
+  have hc' : (A.card : ℝ) ≤ (candII π (templateGraph G π) tri pr (fun _ _ => True) h₁ i h).card + B.card := by
     have := (card_le_card hsub).trans (card_union_le _ _)
     exact_mod_cast this
   set d := Pseudorandom.Keevash.density G

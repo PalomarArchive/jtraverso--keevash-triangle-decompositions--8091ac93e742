@@ -89,7 +89,7 @@ variable [NeZero n] (π : Fin n → F) (Gs : SimpleGraph (Fin n)) [DecidableRel 
   (old : Finset (Sym2 F)) (h₁ : ℕ → Fin 3 → F)
 
 /-- A run of Phase I. -/
-def Run1 : Prop := ∀ k < t, h₁ k ∈ availI π Gs tri sg pr old k h₁
+def Run1 : Prop := ∀ k < t, h₁ k ∈ availI π Gs tri sg pr (fun _ _ _ => True) old k h₁
 
 variable {π Gs tri sg pr old h₁}
 
@@ -100,7 +100,7 @@ theorem Run1.good (hR : Run1 π Gs tri sg pr old h₁) (k : Fin t) :
   unfold availI at this; rw [dif_pos k.2] at this
   have := (mem_filter.1 this).1
   unfold candI at this; rw [dif_pos k.2] at this
-  exact (mem_filter.1 this).2
+  exact ((@mem_filter _ _ _ _ _).1 this).2.1
 
 theorem Run1.fresh (hR : Run1 π Gs tri sg pr old h₁) (k : Fin t) :
     Disjoint (newLabI π tri sg k (h₁ k)) (prevI π tri sg k h₁) := by
