@@ -42,15 +42,15 @@ variable {n t r : ℕ} {Gs : SimpleGraph (Fin n)} [DecidableRel Gs.Adj]
   {tri : Fin t → Fin 3 → Fin n} {pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)}
 
 /-- A run ending in a good state succeeds. -/
-theorem succeeds_of_good {Φ : Finset (Fin n) → ℤ} {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
+theorem succeeds_of_good {Q : Fin (t + r) → St n t → Cfg n → Prop} {Φ : Finset (Fin n) → ℤ} {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
     [DecidableRel S.Adj] {c₂ c₃ B₁ B₂ : ℝ} (hL : IsSignedListing Φ tri sg)
     (hP : IsPairing tri sg S pr) (hSG : S ≤ Gs)
     (hbd : ∀ u v : Fin n, u ≠ v → bd2 Φ {u, v} = if S.Adj u v then 1 else 0)
     (hS : IsBounded S c₂) (hc₃ : c₂ + B₁ + B₂ ≤ c₃) {ω : Fin (t + r) → Perm (Cfg n)}
-    (hg : Good Gs (fun _ _ _ => True) tri pr B₁ B₂ (t + r) ω) : Succeeds Gs (fun _ _ _ => True) tri pr Φ sg S c₃ ω := by
+    (hg : Good Gs Q tri pr B₁ B₂ (t + r) ω) : Succeeds Gs Q tri pr Φ sg S c₃ ω := by
   obtain ⟨sf, hsf, hgs⟩ := hg
-  have hna : ¬ Aborts Gs (fun _ _ _ => True) tri pr ω := by unfold Aborts; rw [hsf]; simp
-  obtain ⟨Y₁, Y₂, -, -, hV, hpsi, hg1, hg2⟩ := run_valid Gs (fun _ _ _ => True) Φ sg hna hsf
+  have hna : ¬ Aborts Gs Q tri pr ω := by unfold Aborts; rw [hsf]; simp
+  obtain ⟨Y₁, Y₂, -, -, hV, hpsi, hg1, hg2⟩ := run_valid Gs Q Φ sg hna hsf
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := core_output hL hP hV hSG hbd
   unfold Succeeds IsHoleOutput
   rw [hpsi]
