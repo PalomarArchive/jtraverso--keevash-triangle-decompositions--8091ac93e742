@@ -44,7 +44,7 @@ theorem baseGood_of_octahedralG {G : SimpleGraph (Fin n)} [DecidableRel G.Adj] {
   classical
   obtain ⟨-, K, -, hK, hKG, hgood⟩ := hz
   refine ⟨fun v => K (v.1, if v.2 = Pi.single v.1 1 then 0 else 1), fun v hv => ?_,
-    fun a _ b _ hab => hKG _ _ hab, hgood.mono fun x hx => ?_⟩
+    fun a _ b _ hab => hKG _ _ hab, fun v _ => hgood _ (fun x hx => ?_) ?_⟩
   · rw [mem_baseSet_shufS] at hv
     rcases shuf_base_cases v hv with h | ⟨hne, h⟩
     · beta_reduce
@@ -56,8 +56,13 @@ theorem baseGood_of_octahedralG {G : SimpleGraph (Fin n)} [DecidableRel G.Adj] {
       · exact absurd h' hne
       · simp only [shufCst, h, Pi.add_apply, add_smul, sum_add_distrib, sum_single_smul]
         exact (hK v.1).2
-  · obtain ⟨v, -, rfl⟩ := mem_image.1 hx
+  · obtain ⟨u, -, rfl⟩ := mem_image.1 hx
     exact mem_image_of_mem _ (mem_univ _)
+  · calc _ ≤ (univ.image K).card := card_le_card (fun x hx => by
+          obtain ⟨u, -, rfl⟩ := mem_image.1 hx
+          exact mem_image_of_mem _ (mem_univ _))
+      _ ≤ (univ : Finset (Fin 3 × Fin 2)).card := card_image_le
+      _ ≤ 16 := by simp
 
 /-- The bound of Lemma 4.1 for one triple `z`. -/
 theorem perZ_boundG (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
@@ -71,7 +76,7 @@ theorem perZ_boundG (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
     (hkn' : 100 * 1001 * (1000 + 16 * 1001 ^ 15 * η) ≤ c * density G ^ 16 * n) :
     permProb (fun σ => IsOctahedralG G c (piOf e ι σ) z ∧
       ¬ |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) shufH
-          (linForm (shufCst z) shufS) : ℝ) - shuffleMain G a| ≤
+          (linForm (shufCst z) shufS) (baseSet shufS) : ℝ) - shuffleMain G a| ≤
         200 * c * shuffleMain G a) ≤
       2 * exp (-((n : ℝ) ^ (3 / 4 : ℝ) / (1600 * (24 : ℝ) ^ 2 * 16 ^ 24))) := by
   classical
@@ -133,7 +138,7 @@ theorem perZ_boundG (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
   have hcT : 0 ≤ c * shuffleMain G a := mul_nonneg hc0.le hT0
   have key : (((180 : ℕ) : ℝ) + 1 / 10) * c * shuffleMain G a <
       |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) shufH
-          (linForm (shufCst z) shufS) : ℝ) - shuffleMain G a| := by
+          (linForm (shufCst z) shufS) (baseSet shufS) : ℝ) - shuffleMain G a| := by
     refine lt_of_le_of_lt ?_ hlt
     push_cast; nlinarith
   exact key
@@ -158,7 +163,7 @@ theorem completion_lemma_4_1G : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : ℕ, ∀ n :
       injProb (fun φ : Fin n ↪ {v : F // v ≠ 0} =>
         ∃ z : Fin 3 → F, IsOctahedralG G c (fun v => (φ v : F)) z ∧
           ¬ |(extCountG G (templateGraph G (fun v => (φ v : F))) c (fun v => (φ v : F)) shufH
-                (linForm (shufCst z) shufS) : ℝ) -
+                (linForm (shufCst z) shufS) (baseSet shufS) : ℝ) -
               density G ^ 180 * ((n : ℝ) / 2 ^ a) ^ 18 * ((2 : ℝ) ^ a) ^ 2| ≤
             200 * c * (density G ^ 180 * ((n : ℝ) / 2 ^ a) ^ 18 * ((2 : ℝ) ^ a) ^ 2)) ≤
         Real.exp (-(n : ℝ) ^ (1 / 2 : ℝ)) := by
@@ -183,14 +188,14 @@ theorem completion_lemma_4_1G : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : ℕ, ∀ n :
       ≤ permProb (fun σ => ∃ z ∈ (univ : Finset (Fin 3 → F)),
           IsOctahedralG G c (piOf e ι σ) z ∧
             ¬ |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) shufH
-                (linForm (shufCst z) shufS) : ℝ) -
+                (linForm (shufCst z) shufS) (baseSet shufS) : ℝ) -
               shuffleMain G a| ≤ 200 * c * shuffleMain G a) := by
         refine permProb_mono fun σ hσ => ?_
         obtain ⟨z, hz⟩ := hσ
         exact ⟨z, mem_univ _, hz⟩
     _ ≤ ∑ z : Fin 3 → F, permProb (fun σ => IsOctahedralG G c (piOf e ι σ) z ∧
             ¬ |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) shufH
-                (linForm (shufCst z) shufS) : ℝ) -
+                (linForm (shufCst z) shufS) (baseSet shufS) : ℝ) -
               shuffleMain G a| ≤ 200 * c * shuffleMain G a) := permProb_exists_le _ _
     _ ≤ ∑ _z : Fin 3 → F, τ := sum_le_sum fun z _ => hper z
     _ ≤ (4 * n : ℝ) ^ 3 * τ := by

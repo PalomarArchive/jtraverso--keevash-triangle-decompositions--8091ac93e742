@@ -13,7 +13,7 @@ public import KeevashRAC.CT.TailGood
 
 `completion_lemma_4_2G`: with probability at least `1 - exp(-n^{1/2})` over the random injection,
 for every linear extension `E = (L, H)` as in `completion_lemma_4_2` whose base is embedded with
-`HG16` image, the number `extCountG` of `L`-embeddings of `H` in `G*` with `HG16` image is
+base neighbourhoods good, the number `extCountG` of `L`-embeddings of `H` in `G*` with image good relative to the base is
 `(1 ± 1.1 |H| c) d(G)^{|H \ H[F_E]|} γ^{|V(H) \ F_E|} 2^{g a}`.  No typicality is assumed: the
 hypotheses are the bad-extension bound `η` for `c`-good sets (`card_bad_insert_le`) and
 `10^5 · 1001 · (1000 + 16 · 1001^15 η) ≤ c d(G)^16 n`.
@@ -29,7 +29,8 @@ variable {n m a k g : ℕ} {F : Type*} [AddCommGroup F] [Module (ZMod 2) F] [Fin
 
 /-- The single-extension bound in the regime of Lemma 4.2. -/
 theorem perE_boundG (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
-    (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (H : SimpleGraph (Fin k)) (cst : Fin k → F)
+    (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (H : SimpleGraph (Fin k)) [DecidableRel H.Adj]
+    (cst : Fin k → F)
     (S : Fin k → Finset (Fin g)) {c : ℝ}
     (hm : m + 1 = Fintype.card F) (hF : Fintype.card F = 2 ^ a) (h2n : 2 * n ≤ 2 ^ a)
     (h4n : 2 ^ a ≤ 4 * n) (hn : 1 ≤ n) (h78 : (10 : ℝ) ^ 10 ≤ (n : ℝ) ^ (7 / 8 : ℝ))
@@ -42,7 +43,8 @@ theorem perE_boundG (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
     (hH1 : 1 ≤ numEdges H) (hH : numEdges H ≤ 500)
     (hM : ∃ M, IsLinTriangleDecomp H (linForm cst S) M) (hS : HasFullColumnRank S) (hg : 1 ≤ g) :
     permProb (fun σ => BaseGood G c (piOf e ι σ) H cst (baseSet S) ∧
-      ¬ |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) H (linForm cst S) : ℝ) -
+      ¬ |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) H (linForm cst S) (baseSet S) :
+          ℝ) -
           density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
             ((2 : ℝ) ^ a) ^ g| ≤
         11 / 10 * numEdges H * c * (density G ^ newEdges H (baseSet S) *
@@ -129,7 +131,7 @@ def BadExtG (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (pv : Fin n → F) (a
     1 ≤ numEdges H ∧ numEdges H ≤ 500 ∧
     (∃ M, IsLinTriangleDecomp H (linForm cst S) M) ∧ HasFullColumnRank S ∧ 1 ≤ g ∧
     BaseGood G c pv H cst (baseSet S) ∧
-    ¬ |(extCountG G (templateGraph G pv) c pv H (linForm cst S) : ℝ) -
+    ¬ |(extCountG G (templateGraph G pv) c pv H (linForm cst S) (baseSet S) : ℝ) -
         density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
           ((2 : ℝ) ^ a) ^ g| ≤
       11 / 10 * numEdges H * c * (density G ^ newEdges H (baseSet S) *
@@ -166,7 +168,7 @@ theorem completion_lemma_4_2G : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : ℕ, ∀ n :
           (∃ M, IsLinTriangleDecomp H (linForm cst S) M) ∧ HasFullColumnRank S ∧ 1 ≤ g ∧
           BaseGood G c (fun v => (φ v : F)) H cst (baseSet S) ∧
           ¬ |(extCountG G (templateGraph G (fun v => (φ v : F))) c (fun v => (φ v : F)) H
-                (linForm cst S) : ℝ) -
+                (linForm cst S) (baseSet S) : ℝ) -
               density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (k - (baseSet S).card) *
                 ((2 : ℝ) ^ a) ^ g| ≤
             11 / 10 * numEdges H * c * (density G ^ newEdges H (baseSet S) *

@@ -12,11 +12,11 @@ public import KeevashRAC.CT.ExtGood
 # Lemma 4.2 for good configurations: the tail bound for one linear extension
 
 Without `(c, 16)`-typicality we only count the `L`-embeddings of `H` in `G*` whose vertex set is
-`HG16` (every subset of at most `16` vertices is `c`-good), and we condition on the base vertices
-spanning a copy of `H[B]` with `HG16` image (`BaseGood`).
+good relative to the image of the base (`GoodRel`), and we condition on the base vertices spanning
+a copy of `H[B]` such that the base neighbours of every new vertex form a good set (`BaseGood`).
 
 * `extCountG`: the number of such embeddings; `extCountG_eq_YcountR` identifies it with `Y_R` for
-  `R = goodR` (`φ` maps `H` into `G` and has `HG16` image).
+  `R = goodR` (`φ` maps `H` into `G` and its image is good relative to the base).
 * `extBoundsG_of_baseGood`: the extensions of a good base number `(1 ± e c ± c/100) d^e n^{k'}`
   (`card_extGood_bounds`), given the bad-extension bound `η`.
 * `perm_tailG_le`: the concentration bound of `perm_tail_le` for `extCountG` on `BaseGood`.
@@ -32,26 +32,29 @@ variable {n m g a : ℕ} {F : Type*} [AddCommGroup F] [Module (ZMod 2) F] [Finty
   [DecidableEq F]
 variable {κ : Type*} [Fintype κ] [DecidableEq κ]
 
-/-- `φ` maps `H` into `G` and its image is `HG16`. -/
+/-- `φ` maps `H` into `G` and its image is good relative to the image of the base `B`. -/
 abbrev goodR (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ) (H : SimpleGraph κ)
-    (φ : κ → Fin n) : Prop :=
-  adjR G H φ ∧ HG16 G c (univ.image φ)
+    (B : Finset κ) (φ : κ → Fin n) : Prop :=
+  adjR G H φ ∧ GoodRel G c (B.image φ) (univ.image φ)
 
-/-- The base is embedded, with `HG16` image. -/
+/-- The base is embedded, and for every new vertex `v` the image of its base neighbours is
+`c`-good. -/
 def BaseGood (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ) (π : Fin n → F)
-    (H : SimpleGraph κ) (cst : κ → F) (B : Finset κ) : Prop :=
+    (H : SimpleGraph κ) [DecidableRel H.Adj] (cst : κ → F) (B : Finset κ) : Prop :=
   ∃ φ₀ : κ → Fin n, (∀ v ∈ B, π (φ₀ v) = cst v) ∧
-    (∀ a ∈ B, ∀ b ∈ B, H.Adj a b → G.Adj (φ₀ a) (φ₀ b)) ∧ HG16 G c (B.image φ₀)
+    (∀ a ∈ B, ∀ b ∈ B, H.Adj a b → G.Adj (φ₀ a) (φ₀ b)) ∧
+    ∀ v ∉ B, GoodSet G c ((B.filter (fun u => H.Adj u v)).image φ₀)
 
 open Classical in
-/-- The number of `L`-embeddings of `H` in `Gs` whose image is `HG16` in `G`. -/
+/-- The number of `L`-embeddings of `H` in `Gs` whose image is good in `G` relative to the image
+of `B`. -/
 noncomputable def extCountG (G Gs : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ)
-    (π : Fin n → F) (H : SimpleGraph κ) (L : κ → (Fin g → F) → F) : ℕ :=
-  (univ.filter fun φ => IsLEmbedding Gs π H L φ ∧ HG16 G c (univ.image φ)).card
+    (π : Fin n → F) (H : SimpleGraph κ) (L : κ → (Fin g → F) → F) (B : Finset κ) : ℕ :=
+  (univ.filter fun φ => IsLEmbedding Gs π H L φ ∧ GoodRel G c (B.image φ) (univ.image φ)).card
 
 theorem extCountG_le_extCount (G Gs : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ)
-    (π : Fin n → F) (H : SimpleGraph κ) (L : κ → (Fin g → F) → F) :
-    extCountG G Gs c π H L ≤ extCount Gs π H L := by
+    (π : Fin n → F) (H : SimpleGraph κ) (L : κ → (Fin g → F) → F) (B : Finset κ) :
+    extCountG G Gs c π H L B ≤ extCount Gs π H L := by
   classical
   unfold extCountG extCount
   exact card_le_card fun φ hφ => by simp only [mem_filter, mem_univ, true_and] at hφ ⊢; exact hφ.1
@@ -63,9 +66,9 @@ theorem extCountG_eq_card (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : �
     (hS : HasFullColumnRank S)
     (htri : ∀ a b, H.Adj a b → ∃ c, H.Adj a c ∧ H.Adj b c ∧
       ∀ w, linForm cst S a w + linForm cst S b w + linForm cst S c w = 0) :
-    extCountG G (templateGraph G π) c π H (linForm cst S) =
+    extCountG G (templateGraph G π) c π H (linForm cst S) (baseSet S) =
       (univ.filter fun y : Fin g → F => ∃ φ : κ → Fin n, Function.Injective φ ∧
-        goodR G c H φ ∧ ∀ v, π (φ v) = linForm cst S v y).card := by
+        goodR G c H (baseSet S) φ ∧ ∀ v, π (φ v) = linForm cst S v y).card := by
   classical
   have hG : ∀ φ : κ → Fin n, (∀ a b, H.Adj a b → G.Adj (φ a) (φ b)) →
       (∃ y, ∀ v, π (φ v) = linForm cst S v y) →
@@ -90,7 +93,7 @@ theorem extCountG_eq_card (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : �
     simp only [mem_filter, mem_univ, true_and] at hy
     obtain ⟨φ, hinj, ⟨hadj, hgood⟩, hval⟩ := hy
     have hmem : φ ∈ univ.filter (fun φ => IsLEmbedding (templateGraph G π) π H (linForm cst S) φ ∧
-        HG16 G c (univ.image φ)) := by
+        GoodRel G c ((baseSet S).image φ) (univ.image φ)) := by
       simp only [mem_filter, mem_univ, true_and]
       exact ⟨⟨hinj, hG φ hadj ⟨y, hval⟩, y, hval⟩, hgood⟩
     refine ⟨φ, hmem, ?_⟩
@@ -104,8 +107,8 @@ variable (e : Fin m ≃ {v : F // v ≠ 0}) (ι : Fin n ↪ Fin m)
 theorem extCountG_eq_YcountR (c : ℝ) (hS : HasFullColumnRank S)
     (htri : ∀ a b, H.Adj a b → ∃ c, H.Adj a c ∧ H.Adj b c ∧
       ∀ w, linForm cst S a w + linForm cst S b w + linForm cst S c w = 0) (ρ : Perm (Fin m)) :
-    extCountG G (templateGraph G (piOf e ι ρ⁻¹)) c (piOf e ι ρ⁻¹) H (linForm cst S) =
-      YcountR e ι (goodR G c H) cst S ρ := by
+    extCountG G (templateGraph G (piOf e ι ρ⁻¹)) c (piOf e ι ρ⁻¹) H (linForm cst S) (baseSet S) =
+      YcountR e ι (goodR G c H (baseSet S)) cst S ρ := by
   classical
   rw [extCountG_eq_card G c H cst S (piOf_injective e ι ρ⁻¹) hS htri, YcountR]
   congr 1
@@ -141,11 +144,11 @@ theorem extBoundsG_of_baseGood (hn : 0 < n) {c η : ℝ} (hc0 : 0 ≤ c) (hc1 : 
     (ρ : Perm (Fin m)) (hbase : BaseGood G c (piOf e ι ρ⁻¹) H cst (baseSet S)) :
     ∃ φ₀ : κ → Fin n, (∀ v ∈ baseSet S, piOf e ι ρ⁻¹ (φ₀ v) = cst v) ∧
       (1 - newEdges H (baseSet S) * c - c / 100) * (density G ^ newEdges H (baseSet S) *
-        (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) ≤ (extSetR (goodR G c H) S φ₀).card ∧
-      ((extSetR (goodR G c H) S φ₀).card : ℝ) ≤ Real.exp (newEdges H (baseSet S) * c) *
+        (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) ≤ (extSetR (goodR G c H (baseSet S)) S φ₀).card ∧
+      ((extSetR (goodR G c H (baseSet S)) S φ₀).card : ℝ) ≤ Real.exp (newEdges H (baseSet S) * c) *
         (density G ^ newEdges H (baseSet S) * (n : ℝ) ^ (Fintype.card κ - (baseSet S).card)) := by
   classical
-  obtain ⟨φ₀, hφ₀, hadj, hB⟩ := hbase
+  obtain ⟨φ₀, hφ₀, hadj, hbn⟩ := hbase
   set B := baseSet S with hBdef
   set k := Fintype.card κ with hk
   set k' := k - B.card with hk'
@@ -167,11 +170,19 @@ theorem extBoundsG_of_baseGood (hn : 0 < n) {c η : ℝ} (hc0 : 0 ≤ c) (hc1 : 
     have : δ ≤ c := by
       rw [hδ, div_le_iff₀ (by positivity)]; nlinarith
     linarith
-  have hN := card_extGood_bounds G c H B φ₀ hc0 hδ0 hη hbad hd0 hkδ hcδ hinj hadj hB hdeg hn
-  have hext : extSetR (goodR G c H) S φ₀ = univ.filter (fun φ : κ → Fin n =>
+  have hN := card_extGood_bounds G c H B φ₀ hc0 hδ0 hη hbad hd0 hkδ hcδ hinj hadj hbn hdeg hn
+  have hext : extSetR (goodR G c H B) S φ₀ = univ.filter (fun φ : κ → Fin n =>
       (∀ v ∈ B, φ v = φ₀ v) ∧ Function.Injective φ ∧ (∀ a b, H.Adj a b → G.Adj (φ a) (φ b)) ∧
-        HG16 G c (univ.image φ)) := by
-    ext φ; simp only [extSetR, goodR, adjR, mem_filter, mem_univ, true_and, hBdef]
+        GoodRel G c (B.image φ₀) (univ.image φ)) := by
+    ext φ
+    simp only [extSetR, goodR, adjR, mem_filter, mem_univ, true_and, hBdef]
+    constructor
+    · rintro ⟨hB', hi, ha, hg⟩
+      refine ⟨hB', hi, ha, ?_⟩
+      rwa [image_congr (fun v hv => hB' v hv)] at hg
+    · rintro ⟨hB', hi, ha, hg⟩
+      refine ⟨hB', hi, ha, ?_⟩
+      rwa [image_congr (fun v hv => hB' v hv)]
   rw [← hext] at hN
   obtain ⟨hNlo, hNhi⟩ := hN
   have hk'δ : (k' : ℝ) * δ ≤ c / 100 := by
@@ -206,7 +217,8 @@ theorem perm_tailG_le (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ 
       (newEdges H (baseSet S) + 1 / 10) * c *
           (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
             (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) <
-        |(extCountG G (templateGraph G (piOf e ι ρ⁻¹)) c (piOf e ι ρ⁻¹) H (linForm cst S) : ℝ) -
+        |(extCountG G (templateGraph G (piOf e ι ρ⁻¹)) c (piOf e ι ρ⁻¹) H (linForm cst S) (baseSet S) :
+          ℝ) -
           density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
             (baseSet S).card) * ((2 : ℝ) ^ a) ^ g|) ≤
       2 * Real.exp (-((c * (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^
@@ -214,7 +226,7 @@ theorem perm_tailG_le (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^ 
         (2 * m * (2 * Fintype.card κ * Fintype.card F ^ (g - 1) : ℝ) ^ 2))) := by
   classical
   refine le_trans (permProb_mono fun ρ hρ => ⟨hρ.1, ?_⟩)
-    (perm_tailR_le e ι G H cst S (goodR G c H)
+    (perm_tailR_le e ι G H cst S (goodR G c H (baseSet S))
       (fun ρ => BaseGood G c (piOf e ι ρ⁻¹) H cst (baseSet S))
       (fun ρ ρ' h => baseGood_class e ι G H cst S c h) hm hFa hn hc0 hc1 hd0 hdist hg hS hEc hkP
       (fun ρ hb => extBoundsG_of_baseGood e ι G H cst S hn hc0.le hc1 hd0 hdist hdeg hη hbad hkn ρ
@@ -241,7 +253,8 @@ theorem perm_tailG_le' (hm : m + 1 = Fintype.card F) (hFa : Fintype.card F = 2 ^
       (newEdges H (baseSet S) + 1 / 10) * c *
           (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
             (baseSet S).card) * ((2 : ℝ) ^ a) ^ g) <
-        |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) H (linForm cst S) : ℝ) -
+        |(extCountG G (templateGraph G (piOf e ι σ)) c (piOf e ι σ) H (linForm cst S) (baseSet S) :
+          ℝ) -
           density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^ (Fintype.card κ -
             (baseSet S).card) * ((2 : ℝ) ^ a) ^ g|) ≤
       2 * Real.exp (-((c * (density G ^ newEdges H (baseSet S) * ((n : ℝ) / 2 ^ a) ^
