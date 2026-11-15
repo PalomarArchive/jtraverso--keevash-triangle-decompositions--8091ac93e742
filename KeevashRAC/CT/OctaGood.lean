@@ -456,4 +456,159 @@ theorem card_good1G_ge (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε
         sum_le_sum fun y0 hy0 => sum_le_sum fun y1 hy1 => c2 y0 hy0 y1 hy1
     _ = _ := by simp [card_sigma]
 
+
+/-! ### Phase II count -/
+
+open Classical in
+/-- **Lemma 2.10, Phase II case, good configurations**: if `{b, x, x'}` and `{a, x, x'}` are good
+(`bt = (a, b, x)`), the Phase II configurations keeping `{a, b, x, x', y 0}` good relative to
+`{a, b, x, x'}` still number `(9/16) δ^7 n^2`. -/
+theorem card_good2G_ge (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε ≤ 1 / 32)
+    (hδ : 16 ≤ density Gs ^ 4 * n) {η : ℝ} (hη : 0 ≤ η)
+    (hbad : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
+    (hηδ : 16 * 5 ^ 15 * η ≤ density Gs ^ 4 * n / 16)
+    (bt : Fin 3 → Fin n) (hbt : Function.Injective bt) (x' : Fin n)
+    (hx' : ∀ j, bt j ≠ x') (hg1 : GoodSet G c {bt 1, bt 2, x'}) (hg0 : GoodSet G c {bt 0, bt 2, x'}) :
+    9 / 16 * density Gs ^ 7 * n ^ 2 ≤ (((good2 Gs bt x').filter
+      (fun y => GoodRel G c (insert x' (triSet bt)) (insert (y 0) (insert x' (triSet bt))))).card :
+        ℝ) := by
+  classical
+  set δ := density Gs with hδdef
+  have hδ0 : 0 ≤ δ := dens_nonneg Gs
+  set B := insert x' (triSet bt) with hB
+  have hBc : B.card ≤ 4 := (card_insert_le _ _).trans (by have := card_triSet_le bt; omega)
+  set E0 := univ.filter fun y0 => ¬ GoodRel G c B (insert y0 B) with hE0
+  have hE0c : (E0.card : ℝ) ≤ density Gs ^ 4 * n / 16 := by
+    have h := card_not_GoodRel_le G c hbad hη (subset_refl B) (goodRel_self G c B)
+    have hB' : ((B.card : ℝ) + 1) ^ 15 ≤ 5 ^ 15 := by
+      have : (B.card : ℝ) ≤ 4 := by exact_mod_cast hBc
+      gcongr; linarith
+    calc (E0.card : ℝ) ≤ 16 * ((B.card : ℝ) + 1) ^ 15 * η := h
+      _ ≤ 16 * 5 ^ 15 * η := by gcongr
+      _ ≤ _ := hηδ
+  set A0 := ((pairNbhd G Gs {bt 1, bt 2, x'} {bt 1, bt 2, x'}).erase (bt 0)) \ E0 with hA0
+  set A1 := fun y0 : Fin n =>
+    (pairNbhd G Gs {bt 0, bt 2, x', y0} {bt 0, bt 2, x', y0}).erase (bt 1) with hA1
+  have m0 : ∀ y0 ∈ A0, y0 ≠ bt 0 ∧ Gs.Adj (bt 1) y0 ∧ Gs.Adj (bt 2) y0 ∧ Gs.Adj x' y0 ∧
+      GoodRel G c B (insert y0 B) := by
+    intro y0 h
+    rw [hA0, mem_sdiff, mem_erase, mem_pairNbhd_self] at h
+    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    refine ⟨h1, h2 _ (by simp), h2 _ (by simp), h2 _ (by simp), ?_⟩
+    simpa [hE0] using h3
+  have m1 : ∀ y0 y1, y1 ∈ A1 y0 → y1 ≠ bt 1 ∧ Gs.Adj (bt 0) y1 ∧ Gs.Adj (bt 2) y1 ∧
+      Gs.Adj x' y1 ∧ Gs.Adj y0 y1 := by
+    intro y0 y1 h
+    rw [hA1, mem_erase, mem_pairNbhd_self] at h
+    exact ⟨h.1, h.2 _ (by simp), h.2 _ (by simp), h.2 _ (by simp), h.2 _ (by simp)⟩
+  have b01 : bt 0 ≠ bt 1 := hbt.ne (by decide)
+  have b02 : bt 0 ≠ bt 2 := hbt.ne (by decide)
+  have b12 : bt 1 ≠ bt 2 := hbt.ne (by decide)
+  have c0 : 3 / 4 * δ ^ 3 * n ≤ (A0.card : ℝ) := by
+    refine level_geG hT hε hδ ?_ (by norm_num) hg1 _ _ hE0c
+    rw [card_eq_three]
+    exact ⟨_, _, _, b12, hx' 1, hx' 2, rfl⟩
+  have c1 : ∀ y0 ∈ A0, 3 / 4 * δ ^ 4 * n ≤ ((A1 y0).card : ℝ) := by
+    intro y0 hy0
+    obtain ⟨h0, h1, h2, h3, hg⟩ := m0 y0 hy0
+    have hy0B : y0 ∉ B := by
+      simp only [hB, triSet, mem_insert, mem_singleton, not_or]
+      exact ⟨Gs.ne_of_adj h3 |>.symm, h0, (Gs.ne_of_adj h1).symm, (Gs.ne_of_adj h2).symm⟩
+    have hSB : ({bt 0, bt 2, x', y0} : Finset (Fin n)) ∩ B = {bt 0, bt 2, x'} := by
+      ext v
+      simp only [hB, triSet, mem_inter, mem_insert, mem_singleton]
+      constructor
+      · rintro ⟨h | h | h | h, h'⟩
+        · exact Or.inl h
+        · exact Or.inr (Or.inl h)
+        · exact Or.inr (Or.inr h)
+        · subst h
+          exact absurd (by simp only [hB, triSet, mem_insert, mem_singleton]; tauto) hy0B
+      · rintro (h | h | h)
+        · exact ⟨Or.inl h, Or.inr (Or.inl h)⟩
+        · exact ⟨Or.inr (Or.inl h), Or.inr (Or.inr (Or.inr h))⟩
+        · exact ⟨Or.inr (Or.inr (Or.inl h)), Or.inl h⟩
+    have hS : GoodSet G c ({bt 0, bt 2, x', y0} : Finset (Fin n)) := by
+      refine hg _ (fun v hv => ?_) ?_ (by rw [hSB]; exact hg0)
+      · simp only [mem_insert, mem_singleton] at hv
+        simp only [hB, triSet, mem_insert, mem_singleton]
+        tauto
+      · exact (card_insert_le _ _).trans ((Nat.add_le_add_right (card_insert_le _ _) _).trans
+          ((Nat.add_le_add_right (Nat.add_le_add_right (card_insert_le _ _) _) _).trans
+            (by simp)))
+    refine (level_geG hT hε hδ ?_ (by norm_num) hS _ ∅ (by simp; positivity)).trans
+      (le_of_eq (by rw [sdiff_empty]))
+    rw [card_insert_of_notMem, card_eq_three.2 ⟨_, _, _, hx' 2, Gs.ne_of_adj h2,
+      Gs.ne_of_adj h3, rfl⟩]
+    simp only [mem_insert, mem_singleton, not_or]
+    exact ⟨b02, hx' 0, Ne.symm h0⟩
+  have hle : ((A0.sigma fun y0 => A1 y0).card : ℝ) ≤ ((good2 Gs bt x').filter
+      (fun y => GoodRel G c (insert x' (triSet bt)) (insert (y 0) (insert x' (triSet bt))))).card :=
+      by
+    refine (Nat.cast_le.2 (card_le_card_of_injOn
+      (fun z : (Σ _ : Fin n, Fin n) => (![z.1, z.2, z.1] : Cfg n)) ?_ ?_))
+    · rintro ⟨y0, y1⟩ hz
+      simp only [coe_sigma, Set.mem_sigma_iff, mem_coe] at hz
+      obtain ⟨h0, h1, h2, h3, hgood⟩ := m0 y0 hz.1
+      obtain ⟨g0, g1, g2, g3, g4⟩ := m1 y0 y1 hz.2
+      have hadj := adj2 (bt := bt) (y := ![y0, y1, y0]) (x' := x') (Gs := Gs) ?_ ?_
+      · refine mem_filter.2 ⟨mem_filter.2 ⟨mem_univ _, rfl, inj_of_adj hadj ?_ ?_, gs_of_adj hadj⟩,
+          by simpa using hgood⟩
+        · rintro ⟨j, i⟩ hp ⟨j', i'⟩ hq hpq
+          simp only [fixed2, mem_filter, mem_univ, true_and] at hp hq
+          rcases fin2_cases i with rfl | rfl <;> rcases fin2_cases i' with rfl | rfl
+          · have : j ≠ j' := fun h => hpq (by rw [h])
+            simpa using hbt.ne this
+          · rcases hq with hq | hq
+            · exact absurd hq (by decide)
+            · subst hq; simpa using hx' j
+          · rcases hp with hp | hp
+            · exact absurd hp (by decide)
+            · subst hp; simpa using (hx' j').symm
+          · rcases hp with hp | hp
+            · exact absurd hp (by decide)
+            · rcases hq with hq | hq
+              · exact absurd hq (by decide)
+              · exact absurd (by rw [hp, hq]) hpq
+        · intro j
+          fin_cases j
+          · simpa using Ne.symm h0
+          · simpa using Ne.symm g0
+          · simpa using hx' 2
+      · rintro ⟨j, i⟩ hj
+        simp only at hj
+        fin_cases j
+        · exact absurd rfl hj
+        · rcases fin2_cases i with rfl | rfl
+          · simpa using h1.symm
+          · simpa using g4
+        · rcases fin2_cases i with rfl | rfl
+          · simpa using h2.symm
+          · simpa using h3.symm
+      · rintro ⟨j, i⟩ hj
+        simp only at hj
+        fin_cases j
+        · rcases fin2_cases i with rfl | rfl
+          · simpa using g1.symm
+          · simpa using g4.symm
+        · exact absurd rfl hj
+        · rcases fin2_cases i with rfl | rfl
+          · simpa using g2.symm
+          · simpa using g3.symm
+    · rintro ⟨y0, y1⟩ - ⟨y0', y1'⟩ - h
+      have e0 := congrFun h 0
+      have e1 := congrFun h 1
+      simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons] at e0 e1
+      subst e0 e1
+      rfl
+  refine le_trans ?_ hle
+  rw [card_sigma]
+  push_cast
+  calc 9 / 16 * δ ^ 7 * (n : ℝ) ^ 2 = (3 / 4 * δ ^ 3 * n) * (3 / 4 * δ ^ 4 * n) := by ring
+    _ ≤ ∑ y0 ∈ A0, (3 / 4 * δ ^ 4 * n) := by
+        rw [sum_const, nsmul_eq_mul]
+        exact mul_le_mul_of_nonneg_right c0 (by positivity)
+    _ ≤ ∑ y0 ∈ A0, ((A1 y0).card : ℝ) := sum_le_sum fun y0 hy0 => c1 y0 hy0
+
 end KeevashRAC.CT
