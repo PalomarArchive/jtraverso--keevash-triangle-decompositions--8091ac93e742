@@ -29,7 +29,7 @@ at most `δ^4 n / 16` further vertices, still has `(3/4) δ^s n` elements.
 
 namespace KeevashRAC.CT
 
-open Finset Pseudorandom Pseudorandom.Keevash Keevash Keevash.Octa
+open Finset Pseudorandom Pseudorandom.Keevash Keevash Keevash.Octa Equiv
 
 variable {n t r : ℕ}
 
@@ -610,5 +610,144 @@ theorem card_good2G_ge (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε
         rw [sum_const, nsmul_eq_mul]
         exact mul_le_mul_of_nonneg_right c0 (by positivity)
     _ ≤ ∑ y0 ∈ A0, ((A1 y0).card : ℝ) := sum_le_sum fun y0 hy0 => c1 y0 hy0
+
+
+/-! ### The goodness of the Phase II bottom sets in a run -/
+
+/-- A set of at most three vertices containing `v ∉ B`, inside a set good relative to `B`, is good
+(its part in `B` has at most two vertices). -/
+theorem good_of_rel3 (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G c S)
+    {B T : Finset (Fin n)} {v : Fin n} (hGR : GoodRel G c B (insert v B)) (hvB : v ∉ B)
+    (hT : T ⊆ insert v B) (hvT : v ∈ T) (hT3 : T.card ≤ 3) : GoodSet G c T :=
+  hGR T hT (by omega) (hpair _ ((card_le_card (s := T ∩ B) (t := T.erase v) fun x hx =>
+    mem_erase.2 ⟨fun h => hvB (by rw [← h]; exact (mem_inter.1 hx).2), (mem_inter.1 hx).1⟩).trans
+      (by rw [card_erase_of_mem hvT]; omega)))
+
+section Run
+
+variable (Gs) {Q : Fin (t + r) → St n t → Cfg n → Prop}
+  {tri : Fin t → Fin 3 → Fin n} {pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)}
+
+theorem chosen_of_top {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {s : St n t}
+    (hs : run Gs Q tri pr K ω = some s) {m : Fin t} (hm : (m : ℕ) < K) {w : Cfg n}
+    (hw : s.top m = some w) : chosen Gs Q tri pr (Fin.castAdd r m) ω = some w := by
+  obtain ⟨y, hy, hy'⟩ := top_of_run Gs Q m hm hs
+  rw [hw] at hy'
+  cases hy'
+  exact hy
+
+/-- A configuration recorded in the state satisfied the filter `Q` when it was chosen. -/
+theorem q_of_top {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {s : St n t}
+    (hs : run Gs Q tri pr K ω = some s) {m : Fin t} (hm : (m : ℕ) < K) {w : Cfg n}
+    (hw : s.top m = some w) :
+    ∃ sm, run Gs Q tri pr (Fin.castAdd r m : Fin (t + r)) ω = some sm ∧
+      Q (Fin.castAdd r m) sm w := by
+  obtain ⟨sm, hsm, -⟩ := run_le Gs Q (show ((Fin.castAdd r m : Fin (t + r)) : ℕ) ≤ K by
+    simp only [Fin.val_castAdd]; omega) hs
+  exact ⟨sm, hsm, ((mem_avail Gs Q tri pr).1
+    (chosen_mem_avail Gs Q tri pr hsm (chosen_of_top Gs hs hm hw))).2⟩
+
+end Run
+
+/-- **The bottom sets of a Phase II octahedron are good** in a run of the algorithm with filter
+`QG`: with `bt = (a, b, x)` and `x'` as in `card_avail2_ge`, `{b, x, x'}` and `{a, x, x'}` are
+good. -/
+theorem phase2_good (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G c S)
+    {tri : Fin t → Fin 3 → Fin n} {pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3)}
+    {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
+    (htri : ∀ k, Function.Injective (tri k)) (hP : IsPairing tri sg S pr)
+    {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {s : St n t}
+    (hs : run Gs (QG G c tri pr) tri pr K ω = some s) (hK : t ≤ K) (i : Fin r) {w w' : Cfg n}
+    (hw : s.top (pr i).1.1 = some w) (hw' : s.top (pr i).2.1 = some w') :
+    GoodSet G c {base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2) 1,
+        base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2) 2, w' (pr i).2.2} ∧
+      GoodSet G c {base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2) 0,
+        base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2) 2, w' (pr i).2.2} := by
+  classical
+  obtain ⟨hbinj, hbx'⟩ := phase2_bottom Gs tri pr htri hP hs hK i hw hw'
+  set k₁ := (pr i).1.1 with hk₁
+  set j₁ := (pr i).1.2 with hj₁
+  set k₂ := (pr i).2.1 with hk₂
+  set j₂ := (pr i).2.2 with hj₂
+  set bt := base2 (tri k₁) j₁ (w j₁) with hbt
+  have hb0 : bt 0 = tri k₁ (j₁ + 1) := rfl
+  have hb1 : bt 1 = tri k₁ (j₁ + 2) := rfl
+  have hb2 : bt 2 = w j₁ := rfl
+  have hedge : oppEdge (tri k₂) j₂ = {bt 0, bt 1} := by
+    rw [← hP.edge i]; rfl
+  have hk12 : k₁ ≠ k₂ := by
+    intro h
+    have hpos := hP.pos i
+    have hneg := hP.neg i
+    rw [← hk₁, h, hk₂, hneg] at hpos
+    norm_num at hpos
+  have hne : ∀ p q : Fin 3, p ≠ q → bt p ≠ bt q := fun p q h => hbinj.ne h
+  -- the two target sets lie in `{bt 0, bt 1, bt 2, x'}`
+  rcases lt_or_gt_of_ne (show (k₁ : ℕ) ≠ k₂ from fun h => hk12 (Fin.ext h)) with hlt | hlt
+  · -- the negative step `k₂` came later: its partner condition at that step
+    obtain ⟨sm, hsm, hq⟩ := q_of_top Gs hs (show (k₂ : ℕ) < K by have := k₂.2; omega) hw'
+    have hk2t : ((Fin.castAdd r k₂ : Fin (t + r)) : ℕ) < t := by simp
+    simp only [QG, hk2t, ↓reduceDIte] at hq
+    have hkk : (⟨((Fin.castAdd r k₂ : Fin (t + r)) : ℕ), hk2t⟩ : Fin t) = k₂ := Fin.ext (by simp)
+    rw [hkk] at hq
+    obtain ⟨y, hy, hy'⟩ := top_of_run Gs (QG G c tri pr) k₁ (show (k₁ : ℕ) < (k₂ : ℕ) by
+      exact hlt) hsm
+    have hyw : y = w := by
+      have := chosen_of_top Gs hs (show (k₁ : ℕ) < K by have := k₁.2; omega) hw
+      rw [hy] at this; exact Option.some.inj this
+    subst hyw
+    have hGR := (hq.2 i j₂ y).2 (by rw [hk₂, hj₂]) hy'
+    rw [hedge] at hGR
+    have hvB : w' j₂ ∉ insert (y j₁) ({bt 0, bt 1} : Finset (Fin n)) := by
+      simp only [mem_insert, mem_singleton, not_or]
+      exact ⟨fun h => hbx' 2 (by rw [hb2, h]), fun h => hbx' 0 h.symm,
+        fun h => hbx' 1 h.symm⟩
+    refine ⟨good_of_rel3 hpair hGR hvB ?_ (by simp) (card_le_three), good_of_rel3 hpair hGR hvB ?_
+      (by simp) (card_le_three)⟩
+    · intro v hv
+      simp only [mem_insert, mem_singleton] at hv ⊢
+      rcases hv with h | h | h
+      · exact Or.inr (Or.inr (Or.inr h))
+      · exact Or.inr (Or.inl (h.trans hb2))
+      · exact Or.inl h
+    · intro v hv
+      simp only [mem_insert, mem_singleton] at hv ⊢
+      rcases hv with h | h | h
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inl (h.trans hb2))
+      · exact Or.inl h
+  · -- the positive step `k₁` came later
+    obtain ⟨sm, hsm, hq⟩ := q_of_top Gs hs (show (k₁ : ℕ) < K by have := k₁.2; omega) hw
+    have hk1t : ((Fin.castAdd r k₁ : Fin (t + r)) : ℕ) < t := by simp
+    simp only [QG, hk1t, ↓reduceDIte] at hq
+    have hkk : (⟨((Fin.castAdd r k₁ : Fin (t + r)) : ℕ), hk1t⟩ : Fin t) = k₁ := Fin.ext (by simp)
+    rw [hkk] at hq
+    obtain ⟨y, hy, hy'⟩ := top_of_run Gs (QG G c tri pr) k₂ (show (k₂ : ℕ) < (k₁ : ℕ) by
+      exact hlt) hsm
+    have hyw : y = w' := by
+      have := chosen_of_top Gs hs (show (k₂ : ℕ) < K by have := k₂.2; omega) hw'
+      rw [hy] at this; exact Option.some.inj this
+    subst hyw
+    have hGR := (hq.2 i j₁ y).1 (by rw [hk₁, hj₁]) hy'
+    have hedge1 : oppEdge (tri k₁) j₁ = {bt 0, bt 1} := rfl
+    rw [hedge1] at hGR
+    have hvB : w j₁ ∉ insert (y j₂) ({bt 0, bt 1} : Finset (Fin n)) := by
+      simp only [mem_insert, mem_singleton, not_or]
+      exact ⟨fun h => hbx' 2 (by rw [hb2, h]), fun h => hne 2 0 (by decide) (by rw [hb2, h]),
+        fun h => hne 2 1 (by decide) (by rw [hb2, h])⟩
+    refine ⟨good_of_rel3 hpair hGR hvB ?_ (by simp [hb2]) (card_le_three),
+      good_of_rel3 hpair hGR hvB ?_ (by simp [hb2]) (card_le_three)⟩
+    · intro v hv
+      simp only [mem_insert, mem_singleton] at hv ⊢
+      rcases hv with h | h | h
+      · exact Or.inr (Or.inr (Or.inr h))
+      · exact Or.inl (h.trans hb2)
+      · exact Or.inr (Or.inl h)
+    · intro v hv
+      simp only [mem_insert, mem_singleton] at hv ⊢
+      rcases hv with h | h | h
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inl (h.trans hb2)
+      · exact Or.inr (Or.inl h)
 
 end KeevashRAC.CT
