@@ -148,43 +148,43 @@ def detAt (s : St n t) (k : Fin (t + r)) (v : Fin n) : ℕ :=
     2 * ((s.top (pr ⟨k - t, hk'⟩).2.1).map
       fun w => if w (pr ⟨k - t, hk'⟩).2.2 = v then 1 else 0).getD 0
 
-variable (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj]
+variable (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] (Q : Fin (t + r) → St n t → Cfg n → Prop)
 
 /-- The Phase I increment at `v`: `2 [v ∈ tri k] + 8 [v ∈ y]` for the chosen top row `y`. -/
 noncomputable def inc1 (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) : ℝ :=
   if hk : (k : ℕ) < t then
-    ((chosen Gs tri pr k ω).map fun y => ((2 * cntEq (tri ⟨k, hk⟩) v + 8 * cntEq y v : ℕ) : ℝ)).getD 0
+    ((chosen Gs Q tri pr k ω).map fun y => ((2 * cntEq (tri ⟨k, hk⟩) v + 8 * cntEq y v : ℕ) : ℝ)).getD 0
   else 0
 
 /-- The random part `4 ([v = y₀] + [v = y₁])` of the Phase II increment at `v`. -/
 noncomputable def inc2 (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) : ℝ :=
   if (k : ℕ) < t then 0 else
-    ((chosen Gs tri pr k ω).map fun y =>
+    ((chosen Gs Q tri pr k ω).map fun y =>
       ((4 * ((if y 0 = v then 1 else 0) + (if y 1 = v then 1 else 0)) : ℕ) : ℝ)).getD 0
 
 theorem inc1_nonneg (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
-    0 ≤ inc1 tri pr Gs v k ω := by
+    0 ≤ inc1 tri pr Gs Q v k ω := by
   unfold inc1
   split_ifs
-  · cases chosen Gs tri pr k ω <;>
+  · cases chosen Gs Q tri pr k ω <;>
       simp only [Option.map_some, Option.map_none, Option.getD_some, Option.getD_none, le_refl] <;>
       positivity
   · exact le_rfl
 
 theorem inc2_nonneg (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
-    0 ≤ inc2 tri pr Gs v k ω := by
+    0 ≤ inc2 tri pr Gs Q v k ω := by
   unfold inc2
   split_ifs
   · exact le_rfl
-  · cases chosen Gs tri pr k ω <;>
+  · cases chosen Gs Q tri pr k ω <;>
       simp only [Option.map_some, Option.map_none, Option.getD_some, Option.getD_none, le_refl] <;>
       positivity
 
 theorem inc1_le (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
-    inc1 tri pr Gs v k ω ≤ 30 := by
+    inc1 tri pr Gs Q v k ω ≤ 30 := by
   unfold inc1
   split_ifs with hk
-  · cases chosen Gs tri pr k ω with
+  · cases chosen Gs Q tri pr k ω with
     | none => simp
     | some y =>
       simp only [Option.map_some, Option.getD_some]
@@ -195,11 +195,11 @@ theorem inc1_le (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)
   · norm_num
 
 theorem inc2_le (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
-    inc2 tri pr Gs v k ω ≤ 8 := by
+    inc2 tri pr Gs Q v k ω ≤ 8 := by
   unfold inc2
   split_ifs
   · norm_num
-  · cases chosen Gs tri pr k ω with
+  · cases chosen Gs Q tri pr k ω with
     | none => simp
     | some y =>
       simp only [Option.map_some, Option.getD_some]
@@ -208,16 +208,16 @@ theorem inc2_le (v : Fin n) (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)
       exact_mod_cast this
 
 theorem inc1_adapted (v : Fin n) (k : Fin (t + r)) :
-    Adapted ((k : ℕ) + 1) (inc1 tri pr Gs v k) := by
+    Adapted ((k : ℕ) + 1) (inc1 tri pr Gs Q v k) := by
   intro ω ω' h
   unfold inc1
-  rw [chosen_adapted Gs tri pr k ω ω' h]
+  rw [chosen_adapted Gs Q tri pr k ω ω' h]
 
 theorem inc2_adapted (v : Fin n) (k : Fin (t + r)) :
-    Adapted ((k : ℕ) + 1) (inc2 tri pr Gs v k) := by
+    Adapted ((k : ℕ) + 1) (inc2 tri pr Gs Q v k) := by
   intro ω ω' h
   unfold inc2
-  rw [chosen_adapted Gs tri pr k ω ω' h]
+  rw [chosen_adapted Gs Q tri pr k ω ω' h]
 
 /-! ### The path bound -/
 
@@ -226,11 +226,11 @@ theorem detAt_of_lt (s : St n t) {k : Fin (t + r)} (hk : (k : ℕ) < t) (v : Fin
   simp [detAt, hk]
 
 theorem inc2_of_lt {k : Fin (t + r)} (hk : (k : ℕ) < t) (v : Fin n)
-    (ω : Fin (t + r) → Perm (Cfg n)) : inc2 tri pr Gs v k ω = 0 := by
+    (ω : Fin (t + r) → Perm (Cfg n)) : inc2 tri pr Gs Q v k ω = 0 := by
   simp [inc2, hk]
 
 theorem inc1_of_ge {k : Fin (t + r)} (hk : ¬ (k : ℕ) < t) (v : Fin n)
-    (ω : Fin (t + r) → Perm (Cfg n)) : inc1 tri pr Gs v k ω = 0 := by
+    (ω : Fin (t + r) → Perm (Cfg n)) : inc1 tri pr Gs Q v k ω = 0 := by
   simp [inc1, hk]
 
 theorem topCnt_update_none (s : St n t) (U U' : Finset (Sym2 (Fin n))) (m : Fin t)
@@ -259,18 +259,18 @@ theorem stepEmb_of_ge {k : Fin (t + r)} (hk : ¬ (k : ℕ) < t) {s : St n t} (y 
 
 /-- **Path bound**: along every run, `potA ≤ ∑ inc1` and `deg_{U₂} ≤ ∑ (detAt + inc2)`. -/
 theorem path_bound (v : Fin n) (ω : Fin (t + r) → Perm (Cfg n)) :
-    ∀ k, k ≤ t + r → ∀ s, run Gs tri pr k ω = some s →
+    ∀ k, k ≤ t + r → ∀ s, run Gs Q tri pr k ω = some s →
       (potA s v : ℝ) ≤ ∑ j ∈ univ.filter (fun j : Fin (t + r) => (j : ℕ) < k),
-        inc1 tri pr Gs v j ω ∧
+        inc1 tri pr Gs Q v j ω ∧
       (degX s.U₂ v : ℝ) ≤ ∑ j ∈ univ.filter (fun j : Fin (t + r) => (j : ℕ) < k),
-        ((detAt tri pr s j v : ℝ) + inc2 tri pr Gs v j ω)
+        ((detAt tri pr s j v : ℝ) + inc2 tri pr Gs Q v j ω)
   | 0, _, s, hs => by
     simp only [run, Option.some.injEq] at hs
     subst hs
     simp [potA, topCnt, initSt, degX, CoverStep.degIn]
   | k + 1, hk, s', hs' => by
     set kk : Fin (t + r) := ⟨k, by omega⟩ with hkk
-    obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs tri pr (k := kk) hs'
+    obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs Q tri pr (k := kk) hs'
     obtain ⟨ih1, ih2⟩ := path_bound v ω k (by omega) s hs
     have hfilt : univ.filter (fun j : Fin (t + r) => (j : ℕ) < k + 1) =
         insert kk (univ.filter (fun j : Fin (t + r) => (j : ℕ) < k)) := by
@@ -282,10 +282,10 @@ theorem path_bound (v : Fin n) (ω : Fin (t + r) → Perm (Cfg n)) :
     · -- Phase I
       have hφ := stepEmb_of_lt (tri := tri) (pr := pr) (k := kk) hkt s y
       rw [nextSt_of_lt hkt hφ]
-      have hnone : s.top ⟨k, hkt⟩ = none := top_none Gs k s hs ⟨k, hkt⟩ le_rfl
+      have hnone : s.top ⟨k, hkt⟩ = none := top_none Gs Q k s hs ⟨k, hkt⟩ le_rfl
       constructor
       · rw [hfilt, sum_insert hnot]
-        have hinc : inc1 tri pr Gs v kk ω =
+        have hinc : inc1 tri pr Gs Q v kk ω =
             ((2 * cntEq (tri ⟨k, hkt⟩) v + 8 * cntEq y v : ℕ) : ℝ) := by
           unfold inc1
           rw [dif_pos (show (kk : ℕ) < t from hkt), hy]
@@ -309,11 +309,11 @@ theorem path_bound (v : Fin n) (ω : Fin (t + r) → Perm (Cfg n)) :
         linarith
       · have hz : ∀ s'' : St n t, ∀ m : ℕ, m ≤ t →
             ∑ j ∈ univ.filter (fun j : Fin (t + r) => (j : ℕ) < m),
-              ((detAt tri pr s'' j v : ℝ) + inc2 tri pr Gs v j ω) = 0 := by
+              ((detAt tri pr s'' j v : ℝ) + inc2 tri pr Gs Q v j ω) = 0 := by
           intro s'' m hm
           refine sum_eq_zero fun j hj => ?_
           simp only [mem_filter, mem_univ, true_and] at hj
-          rw [detAt_of_lt tri pr s'' (by omega), inc2_of_lt tri pr Gs (by omega)]
+          rw [detAt_of_lt tri pr s'' (by omega), inc2_of_lt tri pr Gs Q (by omega)]
           simp
         rw [hz _ (k + 1) (by omega)]
         rw [hz s k (by omega)] at ih2
@@ -321,8 +321,8 @@ theorem path_bound (v : Fin n) (ω : Fin (t + r) → Perm (Cfg n)) :
     · -- Phase II
       have hk' : k - t < r := by omega
       set i : Fin r := ⟨k - t, hk'⟩ with hi
-      obtain ⟨w, -, hw⟩ := top_of_run Gs (pr i).1.1 (k := k) (by have := (pr i).1.1.2; omega) hs
-      obtain ⟨w', -, hw'⟩ := top_of_run Gs (pr i).2.1 (k := k) (by have := (pr i).2.1.2; omega) hs
+      obtain ⟨w, -, hw⟩ := top_of_run Gs Q (pr i).1.1 (k := k) (by have := (pr i).1.1.2; omega) hs
+      obtain ⟨w', -, hw'⟩ := top_of_run Gs Q (pr i).2.1 (k := k) (by have := (pr i).2.1.2; omega) hs
       have hφ : stepEmb tri pr kk s y = some (emb (base2 (tri (pr i).1.1) (pr i).1.2
           (w (pr i).1.2)) (top2 y (w' (pr i).2.2))) :=
         stepEmb_of_ge tri pr (k := kk) hkt (s := s) y hw hw'
@@ -331,7 +331,7 @@ theorem path_bound (v : Fin n) (ω : Fin (t + r) → Perm (Cfg n)) :
           (w (pr i).1.2)) (top2 y (w' (pr i).2.2))) fixed2 with hN
       rw [hfilt, sum_insert hnot, sum_insert hnot]
       constructor
-      · rw [inc1_of_ge tri pr Gs hkt, zero_add]
+      · rw [inc1_of_ge tri pr Gs Q hkt, zero_add]
         exact ih1
       · rw [sum_congr rfl fun j _ => by
           rw [detAt_congr tri pr (s := ⟨s.U₁, s.U₂ ∪ N, s.top⟩) (s' := s) rfl j v]]
@@ -346,7 +346,7 @@ theorem path_bound (v : Fin n) (ω : Fin (t + r) → Perm (Cfg n)) :
           simp only [detAt, hkk, hkt, dif_neg, not_false_eq_true]
           rw [hw, hw']
           rfl
-        have hinc : inc2 tri pr Gs v kk ω =
+        have hinc : inc2 tri pr Gs Q v kk ω =
             ((4 * ((if y 0 = v then 1 else 0) + (if y 1 = v then 1 else 0)) : ℕ) : ℝ) := by
           unfold inc2
           rw [if_neg (show ¬ (kk : ℕ) < t from hkt), hy]

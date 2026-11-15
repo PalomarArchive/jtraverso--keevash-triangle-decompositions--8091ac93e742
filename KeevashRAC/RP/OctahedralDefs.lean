@@ -220,6 +220,7 @@ structure St (n t : ℕ) where
 section Algorithm
 
 variable {t r : ℕ} (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj]
+  (Q : Fin (t + r) → St n t → Cfg n → Prop)
   (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
 
 /-- The initial state. -/
@@ -244,10 +245,12 @@ def stepEmb (k : Fin (t + r)) (s : St n t) (y : Cfg n) : Option (Pos → Fin n) 
 def fixedAt (k : Fin (t + r)) : Finset Pos := if (k : ℕ) < t then fixed1 else fixed2
 
 open Classical in
-/-- The available configurations at step `k` in state `s`. -/
+/-- The available configurations at step `k` in state `s` (`Q` is an extra filter on the
+configurations; the algorithm of the paper is `Q = True`). -/
 noncomputable def avail (k : Fin (t + r)) (s : St n t) : Finset (Cfg n) :=
-  univ.filter fun y => ((k : ℕ) < t ∨ y 2 = y 0) ∧ ∃ φ, stepEmb tri pr k s y = some φ ∧
-    Function.Injective φ ∧ ∀ e ∈ newEdges φ (fixedAt k), e ∈ Gs.edgeSet ∧ e ∉ forb tri s
+  univ.filter fun y => (((k : ℕ) < t ∨ y 2 = y 0) ∧ ∃ φ, stepEmb tri pr k s y = some φ ∧
+    Function.Injective φ ∧ ∀ e ∈ newEdges φ (fixedAt k), e ∈ Gs.edgeSet ∧ e ∉ forb tri s) ∧
+    Q k s y
 
 /-- The state after choosing configuration `y` at step `k`. -/
 def nextSt (k : Fin (t + r)) (s : St n t) (y : Cfg n) : St n t :=
@@ -262,18 +265,18 @@ noncomputable def run : ℕ → (Fin (t + r) → Perm (Cfg n)) → Option (St n 
   | 0, _ => some initSt
   | k + 1, ω =>
     if h : k < t + r then
-      (run k ω).bind fun s => (pick (avail Gs tri pr ⟨k, h⟩ s) (ω ⟨k, h⟩)).map
+      (run k ω).bind fun s => (pick (avail Gs Q tri pr ⟨k, h⟩ s) (ω ⟨k, h⟩)).map
         (nextSt tri pr ⟨k, h⟩ s)
     else run k ω
 
 /-- The configuration chosen at step `k`. -/
 noncomputable def chosen (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) : Option (Cfg n) :=
-  (run Gs tri pr k ω).bind fun s => pick (avail Gs tri pr k s) (ω k)
+  (run Gs Q tri pr k ω).bind fun s => pick (avail Gs Q tri pr k s) (ω k)
 
 /-- The octahedron chosen at step `k`. -/
 noncomputable def embAt (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
     Option (Pos → Fin n) :=
-  (run Gs tri pr k ω).bind fun s => (chosen Gs tri pr k ω).bind (stepEmb tri pr k s)
+  (run Gs Q tri pr k ω).bind fun s => (chosen Gs Q tri pr k ω).bind (stepEmb tri pr k s)
 
 /-- The sign `ε_k` with which the octahedron of step `k` is added. -/
 def eps (sg : Fin t → ℤ) (k : Fin (t + r)) : ℤ := if hk : (k : ℕ) < t then -sg ⟨k, hk⟩ else -1
@@ -281,22 +284,22 @@ def eps (sg : Fin t → ℤ) (k : Fin (t + r)) : ℤ := if hk : (k : ℕ) < t th
 /-- **The output** `Ψ = Φ + ∑_k ε_k Ω_k` of the Octahedral Elimination Algorithm. -/
 noncomputable def psi (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ)
     (ω : Fin (t + r) → Perm (Cfg n)) : Finset (Fin n) → ℤ :=
-  Φ + ∑ k, ((embAt Gs tri pr k ω).map fun φ => eps sg k • octahedron φ).getD 0
+  Φ + ∑ k, ((embAt Gs Q tri pr k ω).map fun φ => eps sg k • octahedron φ).getD 0
 
 /-- The algorithm aborts. -/
-def Aborts (ω : Fin (t + r) → Perm (Cfg n)) : Prop := run Gs tri pr (t + r) ω = none
+def Aborts (ω : Fin (t + r) → Perm (Cfg n)) : Prop := run Gs Q tri pr (t + r) ω = none
 
 /-- **Success** of the algorithm (the conclusion of Lemma 3.2): it does not abort and its output
 `Ψ` satisfies `∂₂ Ψ = S`, `Ψ(f) = 0` for `f ∉ K₃(G*)`, `Ψ(f) ∈ {-1, 0, 1}`, and
 `M^o = {Ψ = 1}`, `M^i = {Ψ = -1}` are as in Hole with `⋃ M^o` `c₃`-bounded. -/
 def Succeeds (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ) (S : SimpleGraph (Fin n))
     [DecidableRel S.Adj] (c₃ : ℝ) (ω : Fin (t + r) → Perm (Cfg n)) : Prop :=
-  ¬ Aborts Gs tri pr ω ∧
-    (∀ u v : Fin n, u ≠ v → bd2 (psi Gs tri pr Φ sg ω) {u, v} = if S.Adj u v then 1 else 0) ∧
-    (∀ f, f ∉ Gs.cliqueFinset 3 → psi Gs tri pr Φ sg ω f = 0) ∧
-    (∀ f, psi Gs tri pr Φ sg ω f = -1 ∨ psi Gs tri pr Φ sg ω f = 0 ∨
-      psi Gs tri pr Φ sg ω f = 1) ∧
-    IsHoleOutput Gs S c₃ (posTri (psi Gs tri pr Φ sg ω)) (negTri (psi Gs tri pr Φ sg ω))
+  ¬ Aborts Gs Q tri pr ω ∧
+    (∀ u v : Fin n, u ≠ v → bd2 (psi Gs Q tri pr Φ sg ω) {u, v} = if S.Adj u v then 1 else 0) ∧
+    (∀ f, f ∉ Gs.cliqueFinset 3 → psi Gs Q tri pr Φ sg ω f = 0) ∧
+    (∀ f, psi Gs Q tri pr Φ sg ω f = -1 ∨ psi Gs Q tri pr Φ sg ω f = 0 ∨
+      psi Gs Q tri pr Φ sg ω f = 1) ∧
+    IsHoleOutput Gs S c₃ (posTri (psi Gs Q tri pr Φ sg ω)) (negTri (psi Gs Q tri pr Φ sg ω))
 
 end Algorithm
 

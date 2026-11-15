@@ -257,7 +257,7 @@ theorem lemma_3_2 {a : ℝ} (ha : a < 1) : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : �
       IsSignedListing Φ tri sg → IsPairing tri sg S pr →
       c₂ ≤ density G ^ 54 / 10 ^ 18 → (n : ℝ) ^ (-a) ≤ c₂ →
       pProb (unifP (t + r) (Cfg n))
-          (fun ω => ¬ Succeeds Gs tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω) ≤
+          (fun ω => ¬ Succeeds Gs (fun _ _ _ => True) tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω) ≤
         Real.exp (-(n : ℝ) ^ β) :=
   Octa.lemma_3_2 ha
 

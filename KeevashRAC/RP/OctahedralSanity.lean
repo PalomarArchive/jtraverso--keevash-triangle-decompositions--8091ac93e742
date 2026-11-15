@@ -84,7 +84,7 @@ theorem isHoleOutput_empty {n : ℕ} (hn : 0 < n) (Gs : SimpleGraph (Fin n)) [De
 and its output is `Ψ = 0`. -/
 theorem succeeds_zero {n : ℕ} (hn : 0 < n) (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj]
     {c₃ : ℝ} (hc₃ : 0 < c₃) (ω : Fin (0 + 0) → Perm (Cfg n)) :
-    Succeeds Gs (Fin.elim0 : Fin 0 → Fin 3 → Fin n) Fin.elim0 0 Fin.elim0 ⊥ c₃ ω := by
+    Succeeds Gs (fun _ _ _ => True) (Fin.elim0 : Fin 0 → Fin 3 → Fin n) Fin.elim0 0 Fin.elim0 ⊥ c₃ ω := by
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn
   refine succeeds_of_good (c₂ := c₃ / 3) (B₁ := c₃ / 3) (B₂ := c₃ / 3) isSignedListing_zero
     (isPairing_empty ⊥) bot_le (fun u v _ => by simp [bd2]) (fun v => ?_) (by linarith) ?_

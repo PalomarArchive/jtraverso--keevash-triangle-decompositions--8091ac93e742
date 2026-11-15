@@ -27,32 +27,33 @@ namespace Octa
 
 open Finset Pseudorandom Equiv
 
-variable {n t r : ℕ} (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj] (tri : Fin t → Fin 3 → Fin n)
+variable {n t r : ℕ} (Gs : SimpleGraph (Fin n)) [DecidableRel Gs.Adj]
+  (Q : Fin (t + r) → St n t → Cfg n → Prop) (tri : Fin t → Fin 3 → Fin n)
   (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
 
 theorem run_succ_of_lt (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
-    run Gs tri pr ((k : ℕ) + 1) ω = (run Gs tri pr k ω).bind fun s =>
-      (pick (avail Gs tri pr k s) (ω k)).map (nextSt tri pr k s) := by
+    run Gs Q tri pr ((k : ℕ) + 1) ω = (run Gs Q tri pr k ω).bind fun s =>
+      (pick (avail Gs Q tri pr k s) (ω k)).map (nextSt tri pr k s) := by
   rw [run, dif_pos k.2]
 
 theorem run_succ_of_ge {k : ℕ} (hk : t + r ≤ k) (ω : Fin (t + r) → Perm (Cfg n)) :
-    run Gs tri pr (k + 1) ω = run Gs tri pr k ω := by
+    run Gs Q tri pr (k + 1) ω = run Gs Q tri pr k ω := by
   rw [run, dif_neg (by omega)]
 
 theorem chosen_eq_pick {k : Fin (t + r)} {ω : Fin (t + r) → Perm (Cfg n)} {s : St n t}
-    (h : run Gs tri pr k ω = some s) : chosen Gs tri pr k ω = pick (avail Gs tri pr k s) (ω k) := by
+    (h : run Gs Q tri pr k ω = some s) : chosen Gs Q tri pr k ω = pick (avail Gs Q tri pr k s) (ω k) := by
   rw [chosen, h, Option.bind_some]
 
 theorem chosen_mem_avail {k : Fin (t + r)} {ω : Fin (t + r) → Perm (Cfg n)} {s : St n t}
-    {y : Cfg n} (h : run Gs tri pr k ω = some s) (hy : chosen Gs tri pr k ω = some y) :
-    y ∈ avail Gs tri pr k s := by
-  rw [chosen_eq_pick Gs tri pr h] at hy
+    {y : Cfg n} (h : run Gs Q tri pr k ω = some s) (hy : chosen Gs Q tri pr k ω = some y) :
+    y ∈ avail Gs Q tri pr k s := by
+  rw [chosen_eq_pick Gs Q tri pr h] at hy
   exact pick_mem hy
 
 /-- One step of the algorithm. -/
 theorem run_succ_eq_some_iff (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) (s' : St n t) :
-    run Gs tri pr ((k : ℕ) + 1) ω = some s' ↔
-      ∃ s y, run Gs tri pr k ω = some s ∧ chosen Gs tri pr k ω = some y ∧
+    run Gs Q tri pr ((k : ℕ) + 1) ω = some s' ↔
+      ∃ s y, run Gs Q tri pr k ω = some s ∧ chosen Gs Q tri pr k ω = some y ∧
         s' = nextSt tri pr k s y := by
   rw [run_succ_of_lt, chosen]
   constructor
@@ -67,7 +68,7 @@ theorem run_succ_eq_some_iff (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n
     rfl
 
 /-- The state after `k` steps depends only on the first `k` coordinates. -/
-theorem run_adapted : ∀ k : ℕ, Adapted k (run Gs tri pr k)
+theorem run_adapted : ∀ k : ℕ, Adapted k (run Gs Q tri pr k)
   | 0 => fun _ _ _ => rfl
   | k + 1 => by
     intro ω ω' h
@@ -77,40 +78,41 @@ theorem run_adapted : ∀ k : ℕ, Adapted k (run Gs tri pr k)
     · rw [run, dif_neg hk, run, dif_neg hk]
       exact run_adapted k ω ω' (fun i hi => h i (by omega))
 
-theorem chosen_adapted (k : Fin (t + r)) : Adapted ((k : ℕ) + 1) (chosen Gs tri pr k) := by
+theorem chosen_adapted (k : Fin (t + r)) : Adapted ((k : ℕ) + 1) (chosen Gs Q tri pr k) := by
   intro ω ω' h
-  rw [chosen, chosen, run_adapted Gs tri pr k ω ω' (fun i hi => h i (by omega)), h k (by omega)]
+  rw [chosen, chosen, run_adapted Gs Q tri pr k ω ω' (fun i hi => h i (by omega)), h k (by omega)]
 
 /-- Aborting is permanent. -/
-theorem run_none_mono {ω : Fin (t + r) → Perm (Cfg n)} {k : ℕ} (h : run Gs tri pr k ω = none) :
-    ∀ j, k ≤ j → run Gs tri pr j ω = none := by
+theorem run_none_mono {ω : Fin (t + r) → Perm (Cfg n)} {k : ℕ} (h : run Gs Q tri pr k ω = none) :
+    ∀ j, k ≤ j → run Gs Q tri pr j ω = none := by
   intro j hj
   induction j, hj using Nat.le_induction with
   | base => exact h
   | succ j _ ih =>
     by_cases hjt : j < t + r
-    · have e := run_succ_of_lt Gs tri pr ⟨j, hjt⟩ ω
+    · have e := run_succ_of_lt Gs Q tri pr ⟨j, hjt⟩ ω
       simp only at e
       rw [e, ih]; rfl
-    · rw [run_succ_of_ge Gs tri pr (by omega), ih]
+    · rw [run_succ_of_ge Gs Q tri pr (by omega), ih]
 
-theorem exists_run_of_not_aborts {ω : Fin (t + r) → Perm (Cfg n)} (h : ¬ Aborts Gs tri pr ω)
-    (k : ℕ) (hk : k ≤ t + r) : ∃ s, run Gs tri pr k ω = some s := by
+theorem exists_run_of_not_aborts {ω : Fin (t + r) → Perm (Cfg n)} (h : ¬ Aborts Gs Q tri pr ω)
+    (k : ℕ) (hk : k ≤ t + r) : ∃ s, run Gs Q tri pr k ω = some s := by
   by_contra hc
   push Not at hc
-  exact h (run_none_mono Gs tri pr (Option.eq_none_iff_forall_ne_some.2 hc) _ hk)
+  exact h (run_none_mono Gs Q tri pr (Option.eq_none_iff_forall_ne_some.2 hc) _ hk)
 
 theorem exists_step_of_run {ω : Fin (t + r) → Perm (Cfg n)} {k : Fin (t + r)} {s' : St n t}
-    (h : run Gs tri pr ((k : ℕ) + 1) ω = some s') :
-    ∃ s y, run Gs tri pr k ω = some s ∧ chosen Gs tri pr k ω = some y ∧
+    (h : run Gs Q tri pr ((k : ℕ) + 1) ω = some s') :
+    ∃ s y, run Gs Q tri pr k ω = some s ∧ chosen Gs Q tri pr k ω = some y ∧
       s' = nextSt tri pr k s y :=
-  (run_succ_eq_some_iff Gs tri pr k ω s').1 h
+  (run_succ_eq_some_iff Gs Q tri pr k ω s').1 h
 
 /-! ### Available configurations and the next state -/
 
 theorem mem_avail {k : Fin (t + r)} {s : St n t} {y : Cfg n} :
-    y ∈ avail Gs tri pr k s ↔ ((k : ℕ) < t ∨ y 2 = y 0) ∧ ∃ φ, stepEmb tri pr k s y = some φ ∧
-      Function.Injective φ ∧ ∀ e ∈ newEdges φ (fixedAt k), e ∈ Gs.edgeSet ∧ e ∉ forb tri s := by
+    y ∈ avail Gs Q tri pr k s ↔ (((k : ℕ) < t ∨ y 2 = y 0) ∧ ∃ φ, stepEmb tri pr k s y = some φ ∧
+      Function.Injective φ ∧ ∀ e ∈ newEdges φ (fixedAt k), e ∈ Gs.edgeSet ∧ e ∉ forb tri s) ∧
+      Q k s y := by
   classical
   simp [avail]
 
@@ -163,13 +165,13 @@ theorem StLe.trans {s s' s'' : St n t} (h : StLe s s') (h' : StLe s' s'') : StLe
 
 /-- Before step `m` of Phase I, no top row is recorded at `m`. -/
 theorem top_none {ω : Fin (t + r) → Perm (Cfg n)} :
-    ∀ k : ℕ, ∀ s, run Gs tri pr k ω = some s → ∀ m : Fin t, k ≤ (m : ℕ) → s.top m = none
+    ∀ k : ℕ, ∀ s, run Gs Q tri pr k ω = some s → ∀ m : Fin t, k ≤ (m : ℕ) → s.top m = none
   | 0, s, h, m, _ => by
     simp only [run, Option.some.injEq] at h
     subst h; rfl
   | k + 1, s', h, m, hm => by
     have hk : k < t + r := by have := m.2; omega
-    obtain ⟨s, y, hs, -, rfl⟩ := exists_step_of_run Gs tri pr (k := ⟨k, hk⟩) h
+    obtain ⟨s, y, hs, -, rfl⟩ := exists_step_of_run Gs Q tri pr (k := ⟨k, hk⟩) h
     have ih := top_none k s hs m (by omega)
     cases hφ : stepEmb tri pr ⟨k, hk⟩ s y with
     | none => rw [nextSt_of_none hφ]; exact ih
@@ -182,7 +184,7 @@ theorem top_none {ω : Fin (t + r) → Perm (Cfg n)} :
       · rw [nextSt_of_ge hkt hφ]; exact ih
 
 theorem stLe_nextSt {ω : Fin (t + r) → Perm (Cfg n)} {k : Fin (t + r)} {s : St n t}
-    (hs : run Gs tri pr k ω = some s) (y : Cfg n) : StLe s (nextSt tri pr k s y) := by
+    (hs : run Gs Q tri pr k ω = some s) (y : Cfg n) : StLe s (nextSt tri pr k s y) := by
   cases hφ : stepEmb tri pr k s y with
   | none => rw [nextSt_of_none hφ]; exact StLe.refl s
   | some φ =>
@@ -193,30 +195,30 @@ theorem stLe_nextSt {ω : Fin (t + r) → Perm (Cfg n)} {k : Fin (t + r)} {s : S
       rw [Function.update_of_ne]
       · exact hm
       · rintro rfl
-        rw [top_none Gs _ _ hs ⟨k, hkt⟩ le_rfl] at hm
+        rw [top_none Gs Q _ _ hs ⟨k, hkt⟩ le_rfl] at hm
         exact absurd hm (by simp)
     · rw [nextSt_of_ge hkt hφ]
       exact ⟨subset_rfl, subset_union_left, fun _ _ h => h⟩
 
 /-- Monotonicity of the states along a run. -/
 theorem run_le {ω : Fin (t + r) → Perm (Cfg n)} {j k : ℕ} (hjk : j ≤ k) {s' : St n t}
-    (hk : run Gs tri pr k ω = some s') : ∃ s, run Gs tri pr j ω = some s ∧ StLe s s' := by
+    (hk : run Gs Q tri pr k ω = some s') : ∃ s, run Gs Q tri pr j ω = some s ∧ StLe s s' := by
   induction k, hjk using Nat.le_induction generalizing s' with
   | base => exact ⟨s', hk, StLe.refl s'⟩
   | succ k _ ih =>
     by_cases hkt : k < t + r
-    · obtain ⟨s, y, hs, -, rfl⟩ := exists_step_of_run Gs tri pr (k := ⟨k, hkt⟩) hk
+    · obtain ⟨s, y, hs, -, rfl⟩ := exists_step_of_run Gs Q tri pr (k := ⟨k, hkt⟩) hk
       obtain ⟨s₀, h₀, hle⟩ := ih hs
-      exact ⟨s₀, h₀, hle.trans (stLe_nextSt Gs hs y)⟩
-    · rw [run_succ_of_ge Gs tri pr (by omega)] at hk
+      exact ⟨s₀, h₀, hle.trans (stLe_nextSt Gs Q hs y)⟩
+    · rw [run_succ_of_ge Gs Q tri pr (by omega)] at hk
       exact ih hk
 
 /-- After step `m` of Phase I the chosen top row is recorded. -/
 theorem top_of_run {ω : Fin (t + r) → Perm (Cfg n)} (m : Fin t) {k : ℕ} (hmk : (m : ℕ) < k)
-    {s : St n t} (hs : run Gs tri pr k ω = some s) :
-    ∃ y, chosen Gs tri pr (Fin.castAdd r m) ω = some y ∧ s.top m = some y := by
-  obtain ⟨s₁, h₁, hle⟩ := run_le Gs (show (m : ℕ) + 1 ≤ k by omega) hs
-  obtain ⟨s₀, y, h₀, hy, rfl⟩ := exists_step_of_run Gs tri pr (k := Fin.castAdd r m) h₁
+    {s : St n t} (hs : run Gs Q tri pr k ω = some s) :
+    ∃ y, chosen Gs Q tri pr (Fin.castAdd r m) ω = some y ∧ s.top m = some y := by
+  obtain ⟨s₁, h₁, hle⟩ := run_le Gs Q (show (m : ℕ) + 1 ≤ k by omega) hs
+  obtain ⟨s₀, y, h₀, hy, rfl⟩ := exists_step_of_run Gs Q tri pr (k := Fin.castAdd r m) h₁
   refine ⟨y, hy, hle.2.2 m y ?_⟩
   rw [nextSt_of_lt (by simp) (stepEmb_castAdd m s₀ y)]
   simp
@@ -225,18 +227,18 @@ variable (tri pr) in
 /-- The new edges of step `k` (empty if the algorithm has aborted). -/
 noncomputable def newAt (k : Fin (t + r)) (ω : Fin (t + r) → Perm (Cfg n)) :
     Finset (Sym2 (Fin n)) :=
-  ((embAt Gs tri pr k ω).map fun φ => newEdges φ (fixedAt k)).getD ∅
+  ((embAt Gs Q tri pr k ω).map fun φ => newEdges φ (fixedAt k)).getD ∅
 
 theorem embAt_eq {k : Fin (t + r)} {ω : Fin (t + r) → Perm (Cfg n)} {s : St n t} {y : Cfg n}
-    (hs : run Gs tri pr k ω = some s) (hy : chosen Gs tri pr k ω = some y) :
-    embAt Gs tri pr k ω = stepEmb tri pr k s y := by
+    (hs : run Gs Q tri pr k ω = some s) (hy : chosen Gs Q tri pr k ω = some y) :
+    embAt Gs Q tri pr k ω = stepEmb tri pr k s y := by
   rw [embAt, hs, Option.bind_some, hy, Option.bind_some]
 
 /-- The new edges of step `k` are in the state after step `k`. -/
 theorem newAt_subset {ω : Fin (t + r) → Perm (Cfg n)} {k : Fin (t + r)} {s' : St n t}
-    (h : run Gs tri pr ((k : ℕ) + 1) ω = some s') : newAt Gs tri pr k ω ⊆ s'.U₁ ∪ s'.U₂ := by
-  obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs tri pr h
-  rw [newAt, embAt_eq Gs hs hy]
+    (h : run Gs Q tri pr ((k : ℕ) + 1) ω = some s') : newAt Gs Q tri pr k ω ⊆ s'.U₁ ∪ s'.U₂ := by
+  obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs Q tri pr h
+  rw [newAt, embAt_eq Gs Q hs hy]
   cases hφ : stepEmb tri pr k s y with
   | none => simp
   | some φ =>
@@ -249,28 +251,28 @@ theorem newAt_subset {ω : Fin (t + r) → Perm (Cfg n)} {k : Fin (t + r)} {s' :
       exact subset_union_right.trans subset_union_right
 
 theorem newAt_forb {ω : Fin (t + r) → Perm (Cfg n)} {k : Fin (t + r)} {s : St n t}
-    (hs : run Gs tri pr k ω = some s) {e : Sym2 (Fin n)} (he : e ∈ newAt Gs tri pr k ω) :
+    (hs : run Gs Q tri pr k ω = some s) {e : Sym2 (Fin n)} (he : e ∈ newAt Gs Q tri pr k ω) :
     e ∉ forb tri s := by
   rw [newAt] at he
-  cases hc : chosen Gs tri pr k ω with
+  cases hc : chosen Gs Q tri pr k ω with
   | none => rw [embAt, hs, Option.bind_some, hc] at he; simp at he
   | some y =>
-    rw [embAt_eq Gs hs hc] at he
-    obtain ⟨-, φ, hφ, -, hφe⟩ := (mem_avail Gs tri pr).1 (chosen_mem_avail Gs tri pr hs hc)
+    rw [embAt_eq Gs Q hs hc] at he
+    obtain ⟨⟨-, φ, hφ, -, hφe⟩, -⟩ := (mem_avail Gs Q tri pr).1 (chosen_mem_avail Gs Q tri pr hs hc)
     rw [hφ] at he
     exact (hφe e he).2
 
 /-- New edges of distinct steps are distinct. -/
-theorem newAt_disjoint {ω : Fin (t + r) → Perm (Cfg n)} (hna : ¬ Aborts Gs tri pr ω)
-    {j k : Fin (t + r)} (hjk : j ≠ k) {e : Sym2 (Fin n)} (hj : e ∈ newAt Gs tri pr j ω)
-    (hk : e ∈ newAt Gs tri pr k ω) : False := by
-  have key : ∀ j k : Fin (t + r), (j : ℕ) < k → e ∈ newAt Gs tri pr j ω →
-      e ∈ newAt Gs tri pr k ω → False := by
+theorem newAt_disjoint {ω : Fin (t + r) → Perm (Cfg n)} (hna : ¬ Aborts Gs Q tri pr ω)
+    {j k : Fin (t + r)} (hjk : j ≠ k) {e : Sym2 (Fin n)} (hj : e ∈ newAt Gs Q tri pr j ω)
+    (hk : e ∈ newAt Gs Q tri pr k ω) : False := by
+  have key : ∀ j k : Fin (t + r), (j : ℕ) < k → e ∈ newAt Gs Q tri pr j ω →
+      e ∈ newAt Gs Q tri pr k ω → False := by
     intro j k hlt hj hk
-    obtain ⟨s, hs⟩ := exists_run_of_not_aborts Gs tri pr hna k (by omega)
-    obtain ⟨s₁, h₁, hle⟩ := run_le Gs (show (j : ℕ) + 1 ≤ k by omega) hs
-    have h1 := newAt_subset Gs h₁ hj
-    apply newAt_forb Gs hs hk
+    obtain ⟨s, hs⟩ := exists_run_of_not_aborts Gs Q tri pr hna k (by omega)
+    obtain ⟨s₁, h₁, hle⟩ := run_le Gs Q (show (j : ℕ) + 1 ≤ k by omega) hs
+    have h1 := newAt_subset Gs Q h₁ hj
+    apply newAt_forb Gs Q hs hk
     simp only [forb, mem_union]
     rcases mem_union.1 h1 with h | h
     · exact Or.inl (Or.inr (hle.1 h))
@@ -283,18 +285,18 @@ theorem newAt_disjoint {ω : Fin (t + r) → Perm (Cfg n)} (hna : ¬ Aborts Gs t
 
 /-- **A run that does not abort is valid.** -/
 theorem run_valid (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ) {ω : Fin (t + r) → Perm (Cfg n)}
-    (hna : ¬ Aborts Gs tri pr ω) {sf : St n t} (hsf : run Gs tri pr (t + r) ω = some sf) :
+    (hna : ¬ Aborts Gs Q tri pr ω) {sf : St n t} (hsf : run Gs Q tri pr (t + r) ω = some sf) :
     ∃ Y₁ : Fin t → Cfg n, ∃ Y₂ : Fin r → Cfg n,
-      (∀ k, chosen Gs tri pr (Fin.castAdd r k) ω = some (Y₁ k)) ∧
-      (∀ i, chosen Gs tri pr (Fin.natAdd t i) ω = some (Y₂ i)) ∧
-      Valid tri pr Y₁ Y₂ Gs ∧ psi Gs tri pr Φ sg ω = psiAbs tri pr Y₁ Y₂ Φ sg ∧
+      (∀ k, chosen Gs Q tri pr (Fin.castAdd r k) ω = some (Y₁ k)) ∧
+      (∀ i, chosen Gs Q tri pr (Fin.natAdd t i) ω = some (Y₂ i)) ∧
+      Valid tri pr Y₁ Y₂ Gs ∧ psi Gs Q tri pr Φ sg ω = psiAbs tri pr Y₁ Y₂ Φ sg ∧
       gamma1 tri Y₁ ⊆ sf.U₁ ∧ gamma2 tri pr Y₁ Y₂ ⊆ sf.U₂ := by
   classical
-  have hstep : ∀ k : Fin (t + r), ∃ s y, run Gs tri pr k ω = some s ∧
-      chosen Gs tri pr k ω = some y := by
+  have hstep : ∀ k : Fin (t + r), ∃ s y, run Gs Q tri pr k ω = some s ∧
+      chosen Gs Q tri pr k ω = some y := by
     intro k
-    obtain ⟨s', hs'⟩ := exists_run_of_not_aborts Gs tri pr hna ((k : ℕ) + 1) (by omega)
-    obtain ⟨s, y, hs, hy, -⟩ := exists_step_of_run Gs tri pr hs'
+    obtain ⟨s', hs'⟩ := exists_run_of_not_aborts Gs Q tri pr hna ((k : ℕ) + 1) (by omega)
+    obtain ⟨s, y, hs, hy, -⟩ := exists_step_of_run Gs Q tri pr hs'
     exact ⟨s, y, hs, hy⟩
   choose st Y hst hY using hstep
   set Y₁ : Fin t → Cfg n := fun k => Y (Fin.castAdd r k) with hY₁
@@ -302,36 +304,36 @@ theorem run_valid (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ) {ω : Fin (
   -- the recorded top rows in Phase II
   have htop : ∀ (i : Fin r) (m : Fin t), (st (Fin.natAdd t i)).top m = some (Y₁ m) := by
     intro i m
-    obtain ⟨y, hy, hm⟩ := top_of_run Gs m (k := (Fin.natAdd t i : ℕ)) (by simp; omega)
+    obtain ⟨y, hy, hm⟩ := top_of_run Gs Q m (k := (Fin.natAdd t i : ℕ)) (by simp; omega)
       (hst (Fin.natAdd t i))
     rw [hm, hY₁]
     simp only
     rw [hY (Fin.castAdd r m)] at hy
     exact (Option.some.inj hy).symm ▸ rfl
-  have hemb1 : ∀ k, embAt Gs tri pr (Fin.castAdd r k) ω = some (E1 tri Y₁ k) := by
+  have hemb1 : ∀ k, embAt Gs Q tri pr (Fin.castAdd r k) ω = some (E1 tri Y₁ k) := by
     intro k
-    rw [embAt_eq Gs (hst _) (hY _), stepEmb_castAdd]
+    rw [embAt_eq Gs Q (hst _) (hY _), stepEmb_castAdd]
     rfl
-  have hemb2 : ∀ i, embAt Gs tri pr (Fin.natAdd t i) ω = some (E2 tri pr Y₁ Y₂ i) := by
+  have hemb2 : ∀ i, embAt Gs Q tri pr (Fin.natAdd t i) ω = some (E2 tri pr Y₁ Y₂ i) := by
     intro i
-    rw [embAt_eq Gs (hst _) (hY _), stepEmb_natAdd i _ (htop i _) (htop i _)]
+    rw [embAt_eq Gs Q (hst _) (hY _), stepEmb_natAdd i _ (htop i _) (htop i _)]
     rfl
-  have hnew1 : ∀ k, newAt Gs tri pr (Fin.castAdd r k) ω = newEdges (E1 tri Y₁ k) fixed1 := by
+  have hnew1 : ∀ k, newAt Gs Q tri pr (Fin.castAdd r k) ω = newEdges (E1 tri Y₁ k) fixed1 := by
     intro k
     rw [newAt, hemb1, fixedAt_of_lt (by simp)]
     rfl
-  have hnew2 : ∀ i, newAt Gs tri pr (Fin.natAdd t i) ω = newEdges (E2 tri pr Y₁ Y₂ i) fixed2 := by
+  have hnew2 : ∀ i, newAt Gs Q tri pr (Fin.natAdd t i) ω = newEdges (E2 tri pr Y₁ Y₂ i) fixed2 := by
     intro i
     rw [newAt, hemb2, fixedAt_of_ge (by simp)]
     rfl
   -- the availability conditions
-  have havail : ∀ k : Fin (t + r), ∀ φ, embAt Gs tri pr k ω = some φ →
+  have havail : ∀ k : Fin (t + r), ∀ φ, embAt Gs Q tri pr k ω = some φ →
       Function.Injective φ ∧ ∀ e ∈ newEdges φ (fixedAt k), e ∈ Gs.edgeSet ∧
         e ∉ oldEdges tri := by
     intro k φ hφ
-    obtain ⟨-, ψ, hψ, hinj, hψe⟩ := (mem_avail Gs tri pr).1
-      (chosen_mem_avail Gs tri pr (hst k) (hY k))
-    rw [embAt_eq Gs (hst k) (hY k), hψ] at hφ
+    obtain ⟨⟨-, ψ, hψ, hinj, hψe⟩, -⟩ := (mem_avail Gs Q tri pr).1
+      (chosen_mem_avail Gs Q tri pr (hst k) (hY k))
+    rw [embAt_eq Gs Q (hst k) (hY k), hψ] at hφ
     cases hφ
     refine ⟨hinj, fun e he => ⟨(hψe e he).1, fun ho => (hψe e he).2 ?_⟩⟩
     simp [forb, ho]
@@ -345,14 +347,14 @@ theorem run_valid (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ) {ω : Fin (
       fun i e he => ((hv2 i).2 e he).2, ?_, ?_, ?_⟩
     · intro k k' hkk' e he he'
       rw [← hnew1] at he he'
-      exact newAt_disjoint Gs hna (fun h => hkk' (Fin.castAdd_injective _ _ h)) he he'
+      exact newAt_disjoint Gs Q hna (fun h => hkk' (Fin.castAdd_injective _ _ h)) he he'
     · intro i i' hii' e he he'
       rw [← hnew2] at he he'
-      exact newAt_disjoint Gs hna (fun h => hii' (Fin.natAdd_injective _ _ h)) he he'
+      exact newAt_disjoint Gs Q hna (fun h => hii' (Fin.natAdd_injective _ _ h)) he he'
     · intro k i e he he'
       rw [← hnew1] at he
       rw [← hnew2] at he'
-      refine newAt_disjoint Gs hna (fun h => ?_) he he'
+      refine newAt_disjoint Gs Q hna (fun h => ?_) he he'
       have := congrArg Fin.val h
       simp at this
       omega
@@ -362,25 +364,25 @@ theorem run_valid (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ) {ω : Fin (
   · intro e he
     obtain ⟨k, -, hk⟩ := mem_biUnion.1 he
     rw [← hnew1] at hk
-    obtain ⟨s', hs'⟩ := exists_run_of_not_aborts Gs tri pr hna ((k : ℕ) + 1) (by omega)
-    obtain ⟨s'', h'', hle⟩ := run_le Gs (show (k : ℕ) + 1 ≤ t + r by omega) hsf
+    obtain ⟨s', hs'⟩ := exists_run_of_not_aborts Gs Q tri pr hna ((k : ℕ) + 1) (by omega)
+    obtain ⟨s'', h'', hle⟩ := run_le Gs Q (show (k : ℕ) + 1 ≤ t + r by omega) hsf
     rw [hs'] at h''
     cases h''
-    have := newAt_subset Gs (k := Fin.castAdd r k) hs' hk
+    have := newAt_subset Gs Q (k := Fin.castAdd r k) hs' hk
     rcases mem_union.1 this with h | h
     · exact hle.1 h
     · exfalso
       -- Phase I new edges go to `U₁`
-      obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs tri pr (k := Fin.castAdd r k) hs'
+      obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs Q tri pr (k := Fin.castAdd r k) hs'
       rw [nextSt_of_lt (by simp) (stepEmb_castAdd k s y)] at h
       have h0 : s.U₂ = ∅ := by
-        have : ∀ j : ℕ, j ≤ t → ∀ s, run Gs tri pr j ω = some s → s.U₂ = ∅ := by
+        have : ∀ j : ℕ, j ≤ t → ∀ s, run Gs Q tri pr j ω = some s → s.U₂ = ∅ := by
           intro j
           induction j with
           | zero => intro _ s hs; simp only [run, Option.some.injEq] at hs; subst hs; rfl
           | succ j ih =>
             intro hj s hs
-            obtain ⟨s₀, y₀, h₀, -, rfl⟩ := exists_step_of_run Gs tri pr
+            obtain ⟨s₀, y₀, h₀, -, rfl⟩ := exists_step_of_run Gs Q tri pr
               (k := ⟨j, by omega⟩) hs
             cases hφ : stepEmb tri pr ⟨j, by omega⟩ s₀ y₀ with
             | none => rw [nextSt_of_none hφ]; exact ih (by omega) s₀ h₀
@@ -392,13 +394,13 @@ theorem run_valid (Φ : Finset (Fin n) → ℤ) (sg : Fin t → ℤ) {ω : Fin (
   · intro e he
     obtain ⟨i, -, hi⟩ := mem_biUnion.1 he
     rw [← hnew2] at hi
-    obtain ⟨s', hs'⟩ := exists_run_of_not_aborts Gs tri pr hna ((Fin.natAdd t i : ℕ) + 1)
+    obtain ⟨s', hs'⟩ := exists_run_of_not_aborts Gs Q tri pr hna ((Fin.natAdd t i : ℕ) + 1)
       (by simp only [Fin.val_natAdd]; omega)
-    obtain ⟨s'', h'', hle⟩ := run_le Gs
+    obtain ⟨s'', h'', hle⟩ := run_le Gs Q
       (show (Fin.natAdd t i : ℕ) + 1 ≤ t + r by simp only [Fin.val_natAdd]; omega) hsf
     rw [hs'] at h''
     cases h''
-    obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs tri pr (k := Fin.natAdd t i) hs'
+    obtain ⟨s, y, hs, hy, rfl⟩ := exists_step_of_run Gs Q tri pr (k := Fin.natAdd t i) hs'
     have hφ := stepEmb_natAdd (tri := tri) i y (htop i (pr i).1.1) (htop i (pr i).2.1)
     have hsi : st (Fin.natAdd t i) = s := by
       have := hst (Fin.natAdd t i)

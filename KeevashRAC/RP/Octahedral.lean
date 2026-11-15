@@ -47,10 +47,10 @@ theorem succeeds_of_good {Φ : Finset (Fin n) → ℤ} {sg : Fin t → ℤ} {S :
     (hP : IsPairing tri sg S pr) (hSG : S ≤ Gs)
     (hbd : ∀ u v : Fin n, u ≠ v → bd2 Φ {u, v} = if S.Adj u v then 1 else 0)
     (hS : IsBounded S c₂) (hc₃ : c₂ + B₁ + B₂ ≤ c₃) {ω : Fin (t + r) → Perm (Cfg n)}
-    (hg : Good Gs tri pr B₁ B₂ (t + r) ω) : Succeeds Gs tri pr Φ sg S c₃ ω := by
+    (hg : Good Gs (fun _ _ _ => True) tri pr B₁ B₂ (t + r) ω) : Succeeds Gs (fun _ _ _ => True) tri pr Φ sg S c₃ ω := by
   obtain ⟨sf, hsf, hgs⟩ := hg
-  have hna : ¬ Aborts Gs tri pr ω := by unfold Aborts; rw [hsf]; simp
-  obtain ⟨Y₁, Y₂, -, -, hV, hpsi, hg1, hg2⟩ := run_valid Gs Φ sg hna hsf
+  have hna : ¬ Aborts Gs (fun _ _ _ => True) tri pr ω := by unfold Aborts; rw [hsf]; simp
+  obtain ⟨Y₁, Y₂, -, -, hV, hpsi, hg1, hg2⟩ := run_valid Gs (fun _ _ _ => True) Φ sg hna hsf
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := core_output hL hP hV hSG hbd
   unfold Succeeds IsHoleOutput
   rw [hpsi]
@@ -92,7 +92,7 @@ theorem lemma_3_2_explicit {G S : SimpleGraph (Fin n)} [DecidableRel G.Adj] [Dec
     (hL : IsSignedListing Φ tri sg) (hP : IsPairing tri sg S pr)
     (hc₂ : c₂ ≤ density G ^ 54 / 10 ^ 18) (hc₂pos : 0 < c₂) (hc₂n : 1 ≤ c₂ * n) :
     pProb (unifP (t + r) (Cfg n))
-        (fun ω => ¬ Succeeds Gs tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω) ≤
+        (fun ω => ¬ Succeeds Gs (fun _ _ _ => True) tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω) ≤
       n * Real.exp (-(c₂ * n / 16)) := by
   classical
   have hd0' : 0 ≤ density G := dens_nonneg G
@@ -143,23 +143,25 @@ theorem lemma_3_2_explicit {G S : SimpleGraph (Fin n)} [DecidableRel G.Adj] [Dec
       (mul_le_mul_of_nonneg_right (arith_sum hδ0 hδ1 hc₂pos) hn0.le)
   have hK0 : 0 ≤ 222 * (100 * c₂) / density Gs ^ 9 * n := by positivity
   have hav1 : ∀ k : Fin (t + r), (k : ℕ) < t → ∀ (ω : Fin (t + r) → Perm (Cfg n)) (s : St n t),
-      run Gs tri pr k ω = some s →
+      run Gs (fun _ _ _ => True) tri pr k ω = some s →
       GoodSt (80 * (100 * c₂) / density Gs ^ 9)
         (2 * (100 * c₂) + 138 * (100 * c₂) / density Gs ^ 9) s →
-      27 / 64 * density Gs ^ 9 * n ^ 3 / 2 < (avail Gs tri pr k s).card := by
+      27 / 64 * density Gs ^ 9 * n ^ 3 / 2 < (avail Gs (fun _ _ _ => True) tri pr k s).card := by
     intro k hk ω s _ hg
-    have h := card_avail1_ge tri pr hty hε hδ4n hL.inj hk s hK0 (hKdeg s hg)
+    have h := card_avail1_ge (Q := fun _ _ _ => True) tri pr hty hε hδ4n hL.inj hk s hK0
+      (hKdeg s hg) fun _ => trivial
     have h3 := mul_lt_mul_of_pos_right hK1 (pow_pos hn0 3)
     have : 18 * (222 * (100 * c₂) / density Gs ^ 9 * n * n ^ 2) =
         18 * (222 * (100 * c₂) / density Gs ^ 9) * n ^ 3 := by ring
     linarith
   have hav2 : ∀ k : Fin (t + r), ¬ (k : ℕ) < t → ∀ (ω : Fin (t + r) → Perm (Cfg n))
-      (s : St n t), run Gs tri pr k ω = some s →
+      (s : St n t), run Gs (fun _ _ _ => True) tri pr k ω = some s →
       GoodSt (80 * (100 * c₂) / density Gs ^ 9)
         (2 * (100 * c₂) + 138 * (100 * c₂) / density Gs ^ 9) s →
-        9 / 16 * density Gs ^ 7 * n ^ 2 / 2 < (avail Gs tri pr k s).card := by
+        9 / 16 * density Gs ^ 7 * n ^ 2 / 2 < (avail Gs (fun _ _ _ => True) tri pr k s).card := by
     intro k hk ω s hs hg
-    have h := card_avail2_ge tri pr hty hε hδ4n hL.inj hP hk hs hK0 (hKdeg s hg)
+    have h := card_avail2_ge (Q := fun _ _ _ => True) tri pr hty hε hδ4n hL.inj hP hk hs hK0
+      (hKdeg s hg) fun _ => trivial
     have h3 := mul_lt_mul_of_pos_right hK2 (pow_pos hn0 2)
     have : 14 * (222 * (100 * c₂) / density Gs ^ 9 * n * n) =
         14 * (222 * (100 * c₂) / density Gs ^ 9) * n ^ 2 := by ring
@@ -172,8 +174,8 @@ theorem lemma_3_2_explicit {G S : SimpleGraph (Fin n)} [DecidableRel G.Adj] [Dec
     (le_of_eq (by ring)) (le_of_eq (by ring)) hℓ0.le
   have hc₃ := arith_c₃ hd0 hd1 hδ0 hδ1 hδd hc₂pos
   calc pProb (unifP (t + r) (Cfg n))
-        (fun ω => ¬ Succeeds Gs tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω)
-      ≤ pProb (unifP (t + r) (Cfg n)) (fun ω => ¬ Good Gs tri pr
+        (fun ω => ¬ Succeeds Gs (fun _ _ _ => True) tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω)
+      ≤ pProb (unifP (t + r) (Cfg n)) (fun ω => ¬ Good Gs (fun _ _ _ => True) tri pr
           (80 * (100 * c₂) / density Gs ^ 9)
           (2 * (100 * c₂) + 138 * (100 * c₂) / density Gs ^ 9) (t + r) ω) :=
         pProb_mono (unifP_isPMF _) fun ω h hg => h (succeeds_of_good hL hP hSG hbd hS hc₃ hg)
@@ -197,7 +199,8 @@ theorem lemma_3_2 {a : ℝ} (ha : a < 1) : ∃ β : ℝ, 0 < β ∧ ∃ n₀ : �
       IsSignedListing Φ tri sg → IsPairing tri sg S pr →
       c₂ ≤ density G ^ 54 / 10 ^ 18 → (n : ℝ) ^ (-a) ≤ c₂ →
       pProb (unifP (t + r) (Cfg n))
-          (fun ω => ¬ Succeeds Gs tri pr Φ sg S (10 ^ 20 * c₂ / density G ^ 50) ω) ≤
+          (fun ω => ¬ Succeeds Gs (fun _ _ _ => True) tri pr Φ sg S
+            (10 ^ 20 * c₂ / density G ^ 50) ω) ≤
         Real.exp (-(n : ℝ) ^ β) := by
   set β := (1 - a) / 2 with hβ
   have hβ0 : 0 < β := by rw [hβ]; linarith

@@ -83,6 +83,7 @@ theorem degX_forb_le (tri : Fin t → Fin 3 → Fin n) {B₁ B₂ ℓ : ℝ} {s 
 /-! ### Phase I -/
 
 variable {G Gs : SimpleGraph (Fin n)} [DecidableRel G.Adj] [DecidableRel Gs.Adj] {ε : ℝ}
+  {Q : Fin (t + r) → St n t → Cfg n → Prop}
   (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
 
 theorem floor_bound {K : ℝ} (hK0 : 0 ≤ K) {X : Finset (Sym2 (Fin n))}
@@ -93,19 +94,19 @@ theorem floor_bound {K : ℝ} (hK0 : 0 ≤ K) {X : Finset (Sym2 (Fin n))}
 theorem card_avail1_ge (hT : IsPairTypical G Gs ε 16) (hε : ε ≤ 1 / 32)
     (hδ : 8 ≤ density Gs ^ 4 * n) (htri : ∀ k, Function.Injective (tri k)) {k : Fin (t + r)}
     (hk : (k : ℕ) < t) (s : St n t) {K : ℝ} (hK0 : 0 ≤ K)
-    (hK : ∀ v, (degX (forb tri s) v : ℝ) ≤ K) :
-    27 / 64 * density Gs ^ 9 * n ^ 3 - 18 * (K * n ^ 2) ≤ ((avail Gs tri pr k s).card : ℝ) := by
+    (hK : ∀ v, (degX (forb tri s) v : ℝ) ≤ K) (hQ : ∀ y, Q k s y) :
+    27 / 64 * density Gs ^ 9 * n ^ 3 - 18 * (K * n ^ 2) ≤ ((avail Gs Q tri pr k s).card : ℝ) := by
   classical
   set a := tri ⟨k, hk⟩ with ha
   set bad := univ.filter fun y : Cfg n => ∃ e ∈ newEdges (emb a y) fixed1, e ∈ forb tri s
     with hbad
-  have hsub : good1 Gs a \ bad ⊆ avail Gs tri pr k s := by
+  have hsub : good1 Gs a \ bad ⊆ avail Gs Q tri pr k s := by
     intro y hy
     rw [mem_sdiff] at hy
     obtain ⟨hy1, hy2⟩ := hy
     simp only [good1, mem_filter, mem_univ, true_and] at hy1
     rw [mem_avail]
-    refine ⟨Or.inl hk, emb a y, stepEmb_of_lt hk s y, hy1.1, fun e he => ?_⟩
+    refine ⟨⟨Or.inl hk, emb a y, stepEmb_of_lt hk s y, hy1.1, fun e he => ?_⟩, hQ y⟩
     rw [fixedAt_of_lt hk] at he
     refine ⟨hy1.2 e he, fun hf => hy2 ?_⟩
     exact mem_filter.2 ⟨mem_univ _, e, he, hf⟩
@@ -123,7 +124,7 @@ theorem card_avail1_ge (hT : IsPairTypical G Gs ε 16) (hε : ε ≤ 1 / 32)
       omega
     have : ((good1 Gs a).card : ℝ) ≤ (good1 Gs a \ bad).card + bad.card := by exact_mod_cast h'
     linarith
-  have h2 : ((good1 Gs a \ bad).card : ℝ) ≤ (avail Gs tri pr k s).card := by
+  have h2 : ((good1 Gs a \ bad).card : ℝ) ≤ (avail Gs Q tri pr k s).card := by
     exact_mod_cast card_le_card hsub
   linarith
 
@@ -132,16 +133,16 @@ theorem card_avail1_ge (hT : IsPairTypical G Gs ε 16) (hε : ε ≤ 1 / 32)
 variable (Gs) in
 /-- New edges of distinct steps before time `K` of a run are distinct. -/
 theorem newAt_disjoint_run {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {sK : St n t}
-    (hK : run Gs tri pr K ω = some sK) {j k : Fin (t + r)} (hj : (j : ℕ) < K) (hk : (k : ℕ) < K)
-    (hjk : j ≠ k) {e : Sym2 (Fin n)} (he1 : e ∈ newAt Gs tri pr j ω)
-    (he2 : e ∈ newAt Gs tri pr k ω) : False := by
-  have key : ∀ j k : Fin (t + r), (j : ℕ) < k → (k : ℕ) < K → e ∈ newAt Gs tri pr j ω →
-      e ∈ newAt Gs tri pr k ω → False := by
+    (hK : run Gs Q tri pr K ω = some sK) {j k : Fin (t + r)} (hj : (j : ℕ) < K) (hk : (k : ℕ) < K)
+    (hjk : j ≠ k) {e : Sym2 (Fin n)} (he1 : e ∈ newAt Gs Q tri pr j ω)
+    (he2 : e ∈ newAt Gs Q tri pr k ω) : False := by
+  have key : ∀ j k : Fin (t + r), (j : ℕ) < k → (k : ℕ) < K → e ∈ newAt Gs Q tri pr j ω →
+      e ∈ newAt Gs Q tri pr k ω → False := by
     intro j k hlt hkK hj hk
-    obtain ⟨s, hs, -⟩ := run_le Gs (show (k : ℕ) ≤ K by omega) hK
-    obtain ⟨s₁, h₁, hle⟩ := run_le Gs (show (j : ℕ) + 1 ≤ k by omega) hs
-    have h1 := newAt_subset Gs h₁ hj
-    apply newAt_forb Gs hs hk
+    obtain ⟨s, hs, -⟩ := run_le Gs Q (show (k : ℕ) ≤ K by omega) hK
+    obtain ⟨s₁, h₁, hle⟩ := run_le Gs Q (show (j : ℕ) + 1 ≤ k by omega) hs
+    have h1 := newAt_subset Gs Q h₁ hj
+    apply newAt_forb Gs Q hs hk
     simp only [forb, mem_union]
     rcases mem_union.1 h1 with h | h
     · exact Or.inl (Or.inr (hle.1 h))
@@ -154,20 +155,20 @@ variable (Gs) in
 /-- A Phase I step recorded in the state of a run: its octahedron is injective and its new edges
 are `newAt`. -/
 theorem phase1_info {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {s : St n t}
-    (hs : run Gs tri pr K ω = some s) (m : Fin t) (hm : (m : ℕ) < K) {w : Cfg n}
+    (hs : run Gs Q tri pr K ω = some s) (m : Fin t) (hm : (m : ℕ) < K) {w : Cfg n}
     (hw : s.top m = some w) :
     Function.Injective (emb (tri m) w) ∧
-      newAt Gs tri pr (Fin.castAdd r m) ω = newEdges (emb (tri m) w) fixed1 := by
-  obtain ⟨y, hy, hy'⟩ := top_of_run Gs m hm hs
+      newAt Gs Q tri pr (Fin.castAdd r m) ω = newEdges (emb (tri m) w) fixed1 := by
+  obtain ⟨y, hy, hy'⟩ := top_of_run Gs Q m hm hs
   rw [hw] at hy'
   cases hy'
-  obtain ⟨sm, hsm, -⟩ := run_le Gs (show ((Fin.castAdd r m : Fin (t + r)) : ℕ) ≤ K by
+  obtain ⟨sm, hsm, -⟩ := run_le Gs Q (show ((Fin.castAdd r m : Fin (t + r)) : ℕ) ≤ K by
     simp only [Fin.val_castAdd]; omega) hs
-  obtain ⟨-, φ, hφ, hinj, -⟩ := (mem_avail Gs tri pr).1 (chosen_mem_avail Gs tri pr hsm hy)
+  obtain ⟨⟨-, φ, hφ, hinj, -⟩, -⟩ := (mem_avail Gs Q tri pr).1 (chosen_mem_avail Gs Q tri pr hsm hy)
   rw [stepEmb_castAdd] at hφ
   cases hφ
   refine ⟨hinj, ?_⟩
-  rw [newAt, embAt_eq Gs hsm hy, stepEmb_castAdd, fixedAt_of_lt (by simp)]
+  rw [newAt, embAt_eq Gs Q hsm hy, stepEmb_castAdd, fixedAt_of_lt (by simp)]
   rfl
 
 theorem fin3_ne_add : ∀ j c : Fin 3, c ≠ 0 → j ≠ j + c := by decide
@@ -190,7 +191,7 @@ variable (Gs) in
 distinct and differ from `x'`. -/
 theorem phase2_bottom {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
     (htri : ∀ k, Function.Injective (tri k)) (hP : IsPairing tri sg S pr)
-    {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {s : St n t} (hs : run Gs tri pr K ω = some s)
+    {ω : Fin (t + r) → Perm (Cfg n)} {K : ℕ} {s : St n t} (hs : run Gs Q tri pr K ω = some s)
     (hK : t ≤ K) (i : Fin r) {w w' : Cfg n} (hw : s.top (pr i).1.1 = some w)
     (hw' : s.top (pr i).2.1 = some w') :
     Function.Injective (base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2)) ∧
@@ -251,14 +252,14 @@ theorem card_avail2_ge {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
     (hT : IsPairTypical G Gs ε 16) (hε : ε ≤ 1 / 32) (hδ : 8 ≤ density Gs ^ 4 * n)
     (htri : ∀ k, Function.Injective (tri k)) (hP : IsPairing tri sg S pr) {k : Fin (t + r)}
     (hk : ¬ (k : ℕ) < t) {ω : Fin (t + r) → Perm (Cfg n)} {s : St n t}
-    (hs : run Gs tri pr k ω = some s) {K : ℝ} (hK0 : 0 ≤ K)
-    (hK : ∀ v, (degX (forb tri s) v : ℝ) ≤ K) :
-    9 / 16 * density Gs ^ 7 * n ^ 2 - 14 * (K * n) ≤ ((avail Gs tri pr k s).card : ℝ) := by
+    (hs : run Gs Q tri pr k ω = some s) {K : ℝ} (hK0 : 0 ≤ K)
+    (hK : ∀ v, (degX (forb tri s) v : ℝ) ≤ K) (hQ : ∀ y, Q k s y) :
+    9 / 16 * density Gs ^ 7 * n ^ 2 - 14 * (K * n) ≤ ((avail Gs Q tri pr k s).card : ℝ) := by
   classical
   have hk' : (k : ℕ) - t < r := by have := k.2; omega
   set i : Fin r := ⟨k - t, hk'⟩ with hi
-  obtain ⟨w, -, hw⟩ := top_of_run Gs (pr i).1.1 (k := k) (by have := (pr i).1.1.2; omega) hs
-  obtain ⟨w', -, hw'⟩ := top_of_run Gs (pr i).2.1 (k := k) (by have := (pr i).2.1.2; omega) hs
+  obtain ⟨w, -, hw⟩ := top_of_run Gs Q (pr i).1.1 (k := k) (by have := (pr i).1.1.2; omega) hs
+  obtain ⟨w', -, hw'⟩ := top_of_run Gs Q (pr i).2.1 (k := k) (by have := (pr i).2.1.2; omega) hs
   obtain ⟨hbt, hx'⟩ := phase2_bottom Gs tri pr htri hP hs (by omega) i hw hw'
   set bt := base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2) with hbtdef
   set x' := w' (pr i).2.2 with hx'def
@@ -266,13 +267,13 @@ theorem card_avail2_ge {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
     fun y => stepEmb_of_ge tri pr hk y hw hw'
   set bad := univ.filter fun y : Cfg n => y 2 = y 0 ∧
     ∃ e ∈ newEdges (emb bt (top2 y x')) fixed2, e ∈ forb tri s with hbad
-  have hsub : good2 Gs bt x' \ bad ⊆ avail Gs tri pr k s := by
+  have hsub : good2 Gs bt x' \ bad ⊆ avail Gs Q tri pr k s := by
     intro y hy
     rw [mem_sdiff] at hy
     obtain ⟨hy1, hy2⟩ := hy
     simp only [good2, mem_filter, mem_univ, true_and] at hy1
     rw [mem_avail]
-    refine ⟨Or.inr hy1.1, emb bt (top2 y x'), hφ y, hy1.2.1, fun e he => ?_⟩
+    refine ⟨⟨Or.inr hy1.1, emb bt (top2 y x'), hφ y, hy1.2.1, fun e he => ?_⟩, hQ y⟩
     rw [fixedAt_of_ge hk] at he
     refine ⟨hy1.2.2 e he, fun hf => hy2 ?_⟩
     exact mem_filter.2 ⟨mem_univ _, hy1.1, e, he, hf⟩
@@ -290,7 +291,7 @@ theorem card_avail2_ge {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
     have : ((good2 Gs bt x').card : ℝ) ≤ (good2 Gs bt x' \ bad).card + bad.card := by
       exact_mod_cast h'
     linarith
-  have h2 : ((good2 Gs bt x' \ bad).card : ℝ) ≤ (avail Gs tri pr k s).card := by
+  have h2 : ((good2 Gs bt x' \ bad).card : ℝ) ≤ (avail Gs Q tri pr k s).card := by
     exact_mod_cast card_le_card hsub
   linarith
 
