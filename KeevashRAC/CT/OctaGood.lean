@@ -750,4 +750,123 @@ theorem phase2_good (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G 
       · exact Or.inl (h.trans hb2)
       · exact Or.inr (Or.inl h)
 
+
+/-! ### Availability -/
+
+open Classical in
+/-- **Phase I availability, good configurations.** -/
+theorem card_avail1G_ge (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε ≤ 1 / 32)
+    (hδ : 16 ≤ density Gs ^ 4 * n)
+    (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G c S) {η : ℝ} (hη : 0 ≤ η)
+    (hbadη : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
+    (hηδ : 16 * 6 ^ 15 * η + 32 * 4 ^ 15 * η ≤ density Gs ^ 4 * n / 16)
+    (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+    (hinjp : Function.Injective fun i => (pr i).1) (hinjn : Function.Injective fun i => (pr i).2)
+    (htri : ∀ k, Function.Injective (tri k)) {k : Fin (t + r)}
+    (hk : (k : ℕ) < t) (s : St n t) {K : ℝ} (hK0 : 0 ≤ K)
+    (hK : ∀ v, (degX (forb tri s) v : ℝ) ≤ K) :
+    27 / 64 * density Gs ^ 9 * n ^ 3 - 18 * (K * n ^ 2) ≤
+      ((avail Gs (QG G c tri pr) tri pr k s).card : ℝ) := by
+  classical
+  set a := tri ⟨k, hk⟩ with ha
+  set bad := univ.filter fun y : Cfg n => ∃ e ∈ newEdges (emb a y) fixed1, e ∈ forb tri s
+    with hbad
+  set GA := (good1 Gs a).filter (fun y => QG G c tri pr k s y) with hGA
+  have hsub : GA \ bad ⊆ avail Gs (QG G c tri pr) tri pr k s := by
+    intro y hy
+    rw [mem_sdiff] at hy
+    obtain ⟨hy1, hy2⟩ := hy
+    simp only [hGA, good1, mem_filter, mem_univ, true_and] at hy1
+    rw [mem_avail]
+    refine ⟨⟨Or.inl hk, emb a y, stepEmb_of_lt hk s y, hy1.1.1, fun e he => ?_⟩, hy1.2⟩
+    rw [fixedAt_of_lt hk] at he
+    refine ⟨hy1.1.2 e he, fun hf => hy2 ?_⟩
+    exact mem_filter.2 ⟨mem_univ _, e, he, hf⟩
+  obtain ⟨hfl, hflK⟩ := floor_bound hK0 hK
+  have hb : bad.card ≤ 18 * (⌊K⌋₊ * n ^ 2) := card_bad1_le a (forb tri s) hfl
+  have hb' : (bad.card : ℝ) ≤ 18 * (K * n ^ 2) := by
+    have : (bad.card : ℝ) ≤ 18 * ((⌊K⌋₊ : ℝ) * n ^ 2) := by exact_mod_cast hb
+    have hn : (0 : ℝ) ≤ n ^ 2 := by positivity
+    nlinarith
+  have hg := card_good1G_ge hT hε hδ hpair hη hbadη hηδ tri pr hinjp hinjn s k hk (htri _)
+  have h1 : ((GA).card : ℝ) - bad.card ≤ ((GA \ bad).card : ℝ) := by
+    have := le_card_sdiff bad (GA)
+    have h' : (GA).card ≤ (GA \ bad).card + bad.card := by
+      have := card_le_card_sdiff_add_card (s := GA) (t := bad)
+      omega
+    have : ((GA).card : ℝ) ≤ (GA \ bad).card + bad.card := by exact_mod_cast h'
+    linarith
+  have h2 : ((GA \ bad).card : ℝ) ≤ (avail Gs (QG G c tri pr) tri pr k s).card := by
+    exact_mod_cast card_le_card hsub
+  linarith
+
+
+open Classical in
+/-- **Phase II availability, good configurations.** -/
+theorem card_avail2G_ge {sg : Fin t → ℤ} {S : SimpleGraph (Fin n)}
+    (hT : IsPairTypicalOn G Gs ε 16 (GoodSet G c)) (hε : ε ≤ 1 / 32)
+    (hδ : 16 ≤ density Gs ^ 4 * n)
+    (hpair : ∀ S : Finset (Fin n), S.card ≤ 2 → GoodSet G c S) {η : ℝ} (hη : 0 ≤ η)
+    (hbadη : ∀ T : Finset (Fin n), GoodSet G c T → T.card ≤ 15 →
+      ((univ.filter fun x => ¬ GoodSet G c (insert x T)).card : ℝ) ≤ η)
+    (hηδ : 16 * 5 ^ 15 * η ≤ density Gs ^ 4 * n / 16)
+    (tri : Fin t → Fin 3 → Fin n) (pr : Fin r → (Fin t × Fin 3) × (Fin t × Fin 3))
+    (htri : ∀ k, Function.Injective (tri k)) (hP : IsPairing tri sg S pr) {k : Fin (t + r)}
+    (hk : ¬ (k : ℕ) < t) {ω : Fin (t + r) → Perm (Cfg n)} {s : St n t}
+    (hs : run Gs (QG G c tri pr) tri pr k ω = some s) {K : ℝ} (hK0 : 0 ≤ K)
+    (hK : ∀ v, (degX (forb tri s) v : ℝ) ≤ K) :
+    9 / 16 * density Gs ^ 7 * n ^ 2 - 14 * (K * n) ≤
+      ((avail Gs (QG G c tri pr) tri pr k s).card : ℝ) := by
+  classical
+  have hk' : (k : ℕ) - t < r := by have := k.2; omega
+  set i : Fin r := ⟨k - t, hk'⟩ with hi
+  obtain ⟨w, -, hw⟩ := top_of_run Gs (QG G c tri pr) (pr i).1.1 (k := k) (by have := (pr i).1.1.2; omega) hs
+  obtain ⟨w', -, hw'⟩ := top_of_run Gs (QG G c tri pr) (pr i).2.1 (k := k) (by have := (pr i).2.1.2; omega) hs
+  obtain ⟨hbt, hx'⟩ := phase2_bottom Gs tri pr htri hP hs (by omega) i hw hw'
+  obtain ⟨hg1, hg0⟩ := phase2_good hpair htri hP hs (by omega) i hw hw'
+  set bt := base2 (tri (pr i).1.1) (pr i).1.2 (w (pr i).1.2) with hbtdef
+  set x' := w' (pr i).2.2 with hx'def
+  have hφ : ∀ y, stepEmb tri pr k s y = some (emb bt (top2 y x')) :=
+    fun y => stepEmb_of_ge tri pr hk y hw hw'
+  set bad := univ.filter fun y : Cfg n => y 2 = y 0 ∧
+    ∃ e ∈ newEdges (emb bt (top2 y x')) fixed2, e ∈ forb tri s with hbad
+  set B := insert x' (triSet bt) with hB
+  set GB := (good2 Gs bt x').filter (fun y => GoodRel G c B (insert (y 0) B)) with hGB
+  have hsub : GB \ bad ⊆ avail Gs (QG G c tri pr) tri pr k s := by
+    intro y hy
+    rw [mem_sdiff] at hy
+    obtain ⟨hy1, hy2⟩ := hy
+    simp only [hGB, good2, mem_filter, mem_univ, true_and] at hy1
+    rw [mem_avail]
+    refine ⟨⟨Or.inr hy1.1.1, emb bt (top2 y x'), hφ y, hy1.1.2.1, fun e he => ?_⟩, ?_⟩
+    · rw [fixedAt_of_ge hk] at he
+      refine ⟨hy1.1.2.2 e he, fun hf => hy2 ?_⟩
+      exact mem_filter.2 ⟨mem_univ _, hy1.1.1, e, he, hf⟩
+    · simp only [QG, hk, ↓reduceDIte]
+      intro hk'' w₀ w₀' hw₀ hw₀'
+      have hii : (⟨(k : ℕ) - t, hk''⟩ : Fin r) = i := Fin.ext rfl
+      rw [hii] at hw₀ hw₀' ⊢
+      rw [hw] at hw₀; rw [hw'] at hw₀'
+      cases hw₀; cases hw₀'
+      exact hy1.2
+  obtain ⟨hfl, hflK⟩ := floor_bound hK0 hK
+  have hb : bad.card ≤ 14 * (⌊K⌋₊ * n) := card_bad2_le bt x' (forb tri s) hfl
+  have hb' : (bad.card : ℝ) ≤ 14 * (K * n) := by
+    have : (bad.card : ℝ) ≤ 14 * ((⌊K⌋₊ : ℝ) * n) := by exact_mod_cast hb
+    have hn : (0 : ℝ) ≤ n := by positivity
+    nlinarith
+  have hg := card_good2G_ge hT hε hδ hη hbadη hηδ bt hbt x' hx' hg1 hg0
+  have h1 : ((GB).card : ℝ) - bad.card ≤ ((GB \ bad).card : ℝ) := by
+    have h' : (GB).card ≤ (GB \ bad).card + bad.card := by
+      have := card_le_card_sdiff_add_card (s := GB) (t := bad)
+      omega
+    have : ((GB).card : ℝ) ≤ (GB \ bad).card + bad.card := by
+      exact_mod_cast h'
+    linarith
+  have h2 : ((GB \ bad).card : ℝ) ≤ (avail Gs (QG G c tri pr) tri pr k s).card := by
+    exact_mod_cast card_le_card hsub
+  linarith
+
+
 end KeevashRAC.CT
