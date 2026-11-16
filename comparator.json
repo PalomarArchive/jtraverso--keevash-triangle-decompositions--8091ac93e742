@@ -2,7 +2,8 @@
   "challenge_module": "KeevashTriChallenge",
   "solution_module": "KeevashTriSolution",
   "theorem_names": [
-    "KeevashTri.theorem_2_1"
+    "KeevashTri.theorem_2_1",
+    "KeevashTri.theorem_2_1_ctyp"
   ],
   "definition_names": [],
   "permitted_axioms": [

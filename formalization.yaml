@@ -2,17 +2,20 @@
 version: "v0.4"
 
 project:
-  name: "Keevash, Counting designs, Theorem 2.1: triangle decompositions of (c,16)-typical graphs"
+  name: "Keevash, Counting designs, Theorem 2.1: triangle decompositions of typical graphs"
   description: >-
     A Lean 4 / Mathlib formalization of Theorem 2.1 of P. Keevash, "Counting designs"
-    (arXiv:1504.02909), for (c,16)-typical graphs: there are c₀ > 0 and n₀ such that every graph
-    G on n ≥ n₀ vertices with all degrees even and 3 | e(G) that is (c,16)-typical, with density
-    d(G) > n^(-10^-7) and c ≤ c₀·d(G)^(10^6), has a triangle decomposition
-    (KeevashTri.theorem_2_1). (c,h)-typical means |⋂_{x∈S} G(x)| = (1 ± |S|c)·d(G)^|S|·n for every
-    vertex set S with |S| ≤ h; the paper's theorem assumes only c-typicality (h = 2, with the
-    paper's tolerance), so the hypothesis here is stronger, and the paper's c-typical version is
-    not covered. The density and typicality thresholds are the paper's (n^(-10^-7) and
-    c₀·d^(10^6)); c₀ and n₀ are not explicit. The proof follows the paper's strategy (random
+    (arXiv:1504.02909): there are c₀ > 0 and n₀ such that every graph G on n ≥ n₀ vertices with
+    all degrees even and 3 | e(G) that is (c,h)-typical, with density d(G) > n^(-10^-7) and
+    c ≤ c₀·d(G)^(10^6), has a triangle decomposition; h = 2 (the paper's c-typical case,
+    KeevashTri.theorem_2_1_ctyp, new in v2) and h = 16 (KeevashTri.theorem_2_1, v1).
+    (c,h)-typical means |⋂_{x∈S} G(x)| = (1 ± |S|c)·d(G)^|S|·n for every vertex set S with
+    |S| ≤ h; for h = 2 this is degrees (1 ± c)·d(G)·n and pair codegrees (1 ± 2c)·d(G)²·n (the
+    paper asks (1 ± c) for pairs, so the hypothesis here is slightly weaker). The density and
+    typicality thresholds are the paper's (n^(-10^-7) and c₀·d^(10^6)); c₀ and n₀ are not
+    explicit. Quantitative internals of the c-typical proof: c_e = max(c, n^(-1/10)), goodness
+    parameter c' = c_e^(1/4), at most η = 16c'^2·n + 4/(c'^2·d^16) bad one-vertex extensions of
+    a c'-good set of at most 15 vertices. The proof follows the paper's strategy (random
     algebraic template over F₂^a, Nibble, Cover, Hole, Completion), with every random greedy
     algorithm of the Completion replaced by a deterministic potential (pessimistic-estimator)
     argument. Earlier registered entries are imported as lake dependencies: the hypergraph
@@ -40,8 +43,17 @@ sources:
     location: "arXiv:1504.02909v1; J. Eur. Math. Soc. 20 (2018), 903–927: Theorem 2.1, Sections 2–4 (Setup 2.2–2.3, Lemmas 2.4–2.10, 3.1–3.2, 4.1–4.3)"
     relationship: "formalizes"
     note: >-
-      Theorem 2.1 is formalized under (c,16)-typicality instead of c-typicality (the c-typical
-      modification of Section 5, with good and bad sets, is not formalized). Errata found and
+      Theorem 2.1 is formalized for c-typical graphs (v2) and for (c,16)-typical graphs (v1). The
+      c-typical case follows the paper's modification with good sets (end of Section 4): Lemma 2.4
+      and the template counts (Lemmas 4.1, 4.2) are proved only for good sets / extensions whose
+      image is good relative to the image of the base, and the Octahedral Elimination Algorithm
+      (Hole and Completion) only chooses configurations good relative to their base. Gap in the
+      paper's sketch, repaired: in Phase II the triples {a,x,x'} and {b,x,x'} (and the base
+      neighbours {a,c,c'}, {b,c,c'} of the new vertices in the Completion) must be good, which is
+      not automatic; the formalization adds a partner condition in Phase I (the later of the two
+      paired steps keeps {a,b,z,y} good relative to {a,b,z}), at a cost of O(η) excluded values
+      per step. Since base triangles may be bad, goodness is taken relative to the base
+      (GoodRel). Errata found and
       repaired: in Phase I of the Completion the associated octahedra of the far triangles
       z1z2z3 and z1z2c share the vertex z1+z2 and two edges outside O_f, so "associated
       octahedra share edges only in O_f" fails; only the far triangles that end with negative
@@ -64,8 +76,8 @@ related_formalizations:
 
 status:
   scope: >-
-    Theorem 2.1 of Keevash's "Counting designs" for (c,16)-typical tridivisible graphs with the
-    paper's density and typicality thresholds.
+    Theorem 2.1 of Keevash's "Counting designs" for c-typical ((c,2)-typical) and for
+    (c,16)-typical tridivisible graphs with the paper's density and typicality thresholds.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
@@ -108,8 +120,9 @@ automation:
 
 fidelity:
   divergences: >-
-    Hypothesis (c,16)-typical instead of c-typical (stronger: it bounds common neighbourhoods
-    of up to 16 vertices, with tolerance |S|·c). "Sufficiently large n" is made explicit as
+    theorem_2_1_ctyp assumes (c,2)-typicality: degrees (1 ± c)d(G)n and pair codegrees
+    (1 ± 2c)d(G)²n (the paper: (1 ± c) for both). theorem_2_1 assumes (c,16)-typicality
+    (stronger: common neighbourhoods of up to 16 vertices, tolerance |S|·c). "Sufficiently large n" is made explicit as
     n ≥ n₀, and c < c₀d^(10^6) is stated as c ≤ c₀d^(10^6). Vertices are Fin n; tridivisible is
     "every degree even and 3 | e(G)"; the density is e(G)/C(n,2); a triangle decomposition is a
     family D of 3-cliques of G such that every pair {u,v} of distinct vertices lies in exactly
@@ -127,13 +140,16 @@ review:
     errata listed under sources (Phase I/II octahedrality, 120c instead of 50c, Nibble
     threshold), the random greedy algorithms of Lemma 4.3 and of the shuffle stage are replaced
     by a deterministic exponential-potential argument, which gives the same load bounds up to
-    constant factors absorbed by the parameters. No independent human review has been
-    performed.
+    constant factors absorbed by the parameters. In the c-typical case the Cover step only uses
+    pair typicality of (G, G*), the Nibble only pairs, and Hole and Completion run with the
+    goodness filters described under sources; the extra exclusions are absorbed by doubling c
+    in the candidate counts of the Completion. No independent human review has been performed.
 
 alignment:
   namespace: "KeevashTri"
   statements:
     - {source: "Theorem 2.1 ((c,16)-typical graphs)", lean: "KeevashTri.theorem_2_1", module: "KeevashTriChallenge", status: "proved"}
+    - {source: "Theorem 2.1 (c-typical graphs)", lean: "KeevashTri.theorem_2_1_ctyp", module: "KeevashTriChallenge", status: "proved"}
 
 acknowledgements: >-
   Mathlib and the Lean community.

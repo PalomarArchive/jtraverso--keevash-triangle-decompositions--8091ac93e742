@@ -11,9 +11,8 @@ public import Mathlib
 # Keevash, *Counting designs*: triangle decompositions of typical graphs (Theorem 2.1)
 
 P. Keevash, *Counting designs*, J. Eur. Math. Soc. 20 (2018), 903–927, arXiv:1504.02909,
-Theorem 2.1, in the case `h = 16` of `(c, h)`-typicality (the paper states it for `c`-typical
-graphs, i.e. common neighbourhoods of pairs only; here the typicality hypothesis also controls
-common neighbourhoods of up to 16 vertices).
+Theorem 2.1: `theorem_2_1` for `(c, 16)`-typical graphs and `theorem_2_1_ctyp` for
+`(c, 2)`-typical graphs (the paper's `c`-typicality: degrees and common neighbourhoods of pairs).
 
 The statement is self-contained (Mathlib only); `KeevashTriSolution` proves it.
 -/
@@ -55,6 +54,20 @@ theorem theorem_2_1 : ∃ c₀ : ℝ, 0 < c₀ ∧ ∃ n₀ : ℕ, ∀ n : ℕ, 
     ∀ (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ),
       (∀ v, Even (G.degree v)) → 3 ∣ G.edgeFinset.card →
       IsCHTypical G c 16 →
+      (n : ℝ) ^ (-(1 / 10 ^ 7 : ℝ)) < density G →
+      c ≤ c₀ * density G ^ (10 ^ 6) →
+      ∃ D : Finset (Finset (Fin n)), (∀ T ∈ D, T ∈ G.cliqueFinset 3) ∧
+        ∀ u v : Fin n, u ≠ v → cover D {u, v} = if G.Adj u v then 1 else 0 := by
+  sorry
+
+/-- **Keevash, *Counting designs*, Theorem 2.1, for `c`-typical graphs.** There are `c₀ > 0` and
+`n₀` such that every graph `G` on `n ≥ n₀` vertices with all degrees even and `3 ∣ e(G)` that is
+`(c, 2)`-typical (degrees `(1 ± c) d(G) n`, common neighbourhoods of pairs `(1 ± 2c) d(G)² n`)
+with `d(G) > n^{-10^{-7}}` and `c ≤ c₀ d(G)^{10^6}` has a triangle decomposition. -/
+theorem theorem_2_1_ctyp : ∃ c₀ : ℝ, 0 < c₀ ∧ ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n →
+    ∀ (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ),
+      (∀ v, Even (G.degree v)) → 3 ∣ G.edgeFinset.card →
+      IsCHTypical G c 2 →
       (n : ℝ) ^ (-(1 / 10 ^ 7 : ℝ)) < density G →
       c ≤ c₀ * density G ^ (10 ^ 6) →
       ∃ D : Finset (Finset (Fin n)), (∀ T ∈ D, T ∈ G.cliqueFinset 3) ∧

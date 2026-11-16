@@ -7,13 +7,14 @@ module
 
 public import Mathlib
 public import KeevashRAC.Theorem21
+public import KeevashRAC.CT.Theorem21G
 
 /-!
 # Proof of the statement in `KeevashTriChallenge.lean`
 
 The definitions below are those of the challenge; they coincide definitionally with
 `Pseudorandom.Keevash.density`, `Pseudorandom.Keevash.IsCHTypical` and `Keevash.cover` used in
-`KeevashRAC.Thm21.theorem_2_1`.
+`KeevashRAC.Thm21.theorem_2_1` and `KeevashRAC.Thm21G.theorem_2_1_ctyp`.
 -/
 
 @[expose] public section
@@ -56,7 +57,21 @@ theorem theorem_2_1 : ∃ c₀ : ℝ, 0 < c₀ ∧ ∃ n₀ : ℕ, ∀ n : ℕ, 
       (n : ℝ) ^ (-(1 / 10 ^ 7 : ℝ)) < density G →
       c ≤ c₀ * density G ^ (10 ^ 6) →
       ∃ D : Finset (Finset (Fin n)), (∀ T ∈ D, T ∈ G.cliqueFinset 3) ∧
-        ∀ u v : Fin n, u ≠ v → cover D {u, v} = if G.Adj u v then 1 else 0 := 
+        ∀ u v : Fin n, u ≠ v → cover D {u, v} = if G.Adj u v then 1 else 0 :=
   KeevashRAC.Thm21.theorem_2_1
+
+/-- **Keevash, *Counting designs*, Theorem 2.1, for `c`-typical graphs.** There are `c₀ > 0` and
+`n₀` such that every graph `G` on `n ≥ n₀` vertices with all degrees even and `3 ∣ e(G)` that is
+`(c, 2)`-typical (degrees `(1 ± c) d(G) n`, common neighbourhoods of pairs `(1 ± 2c) d(G)² n`)
+with `d(G) > n^{-10^{-7}}` and `c ≤ c₀ d(G)^{10^6}` has a triangle decomposition. -/
+theorem theorem_2_1_ctyp : ∃ c₀ : ℝ, 0 < c₀ ∧ ∃ n₀ : ℕ, ∀ n : ℕ, n₀ ≤ n →
+    ∀ (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (c : ℝ),
+      (∀ v, Even (G.degree v)) → 3 ∣ G.edgeFinset.card →
+      IsCHTypical G c 2 →
+      (n : ℝ) ^ (-(1 / 10 ^ 7 : ℝ)) < density G →
+      c ≤ c₀ * density G ^ (10 ^ 6) →
+      ∃ D : Finset (Finset (Fin n)), (∀ T ∈ D, T ∈ G.cliqueFinset 3) ∧
+        ∀ u v : Fin n, u ≠ v → cover D {u, v} = if G.Adj u v then 1 else 0 :=
+  KeevashRAC.Thm21G.theorem_2_1_ctyp
 
 end KeevashTri
